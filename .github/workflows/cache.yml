@@ -30,6 +30,15 @@ jobs:
         PROTON_PASS_KEY_PROVIDER: fs
       name: cache-push
       run: nix run .#cache-push
+    - name: Build the Yoga's installer
+      run: nix build --out-link installer .#yoga-installer-iso
+    - name: Boot the installer in QEMU (UEFI, as a USB stick)
+      run: ./modules/yoga-c940/_scripts/boot-iso.sh installer/iso/yoga-installer.iso
+        600 'Reached target.*Multi-User System'
+    - env:
+        PROTON_PASS_KEY_PROVIDER: fs
+      name: Publish the installer at https://cache.kagamizo.com/images/yoga-installer.iso
+      run: nix run .#image-publish -- installer/iso/yoga-installer.iso images/yoga-installer.iso
     - name: perf-measure
       run: nix run .#perf-measure -- perf.jsonl
     - name: perf-check

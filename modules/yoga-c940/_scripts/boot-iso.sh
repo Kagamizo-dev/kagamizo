@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 # Boots an ISO in QEMU the way a laptop would (UEFI, as a USB mass-storage
-# device) and waits for the system to reach the graphical target.
-# Usage: modules/yoga-c940/_scripts/boot-iso.sh path/to/image.iso [timeout-seconds]
+# device) and waits for the system to reach a target: the graphical one unless
+# another is named (the installer stops at the multi-user one).
+# Usage: modules/yoga-c940/_scripts/boot-iso.sh path/to/image.iso [timeout-seconds] [pattern]
 set -euo pipefail
 
 iso=$(realpath "$1")
 timeout=${2:-600}
+reached=${3:-Reached target.*Graphical Interface}
 work=$(mktemp -d)
 trap 'kill "${qemu_pid:-0}" 2>/dev/null || true' EXIT
 
@@ -30,8 +32,8 @@ qemu_pid=$!
 
 deadline=$((SECONDS + timeout))
 while [ "$SECONDS" -lt "$deadline" ]; do
-  if grep -q "Reached target.*Graphical Interface" "$work/serial.log" 2>/dev/null; then
-    echo "OK: reached the graphical target after ${SECONDS}s"
+  if grep -q "$reached" "$work/serial.log" 2>/dev/null; then
+    echo "OK: reached the target after ${SECONDS}s"
     exit 0
   fi
   if grep -qE "emergency mode|Kernel panic|Failed to mount|Dependency failed for.*sysroot" "$work/serial.log" 2>/dev/null; then

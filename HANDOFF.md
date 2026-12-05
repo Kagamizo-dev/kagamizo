@@ -30,7 +30,38 @@ The only thing you ask me for is approving a sign-in or 2FA link. Ask before any
 This session starts where HANDOFF.md's "2026-11-17: proof before a dollar" ends: work its order (the price catalog pinned from OpenRouter's API, the rehearsal provider and checks.chat-whole, Stage A's remainder, the typed tools, readiness). No SKILL.md or prose pointers for agents, ever; every fact pinned from its source and typed. Adding OpenRouter credit is the last step of all and, like minting a key or any apply, waits on my word.
 ```
 
-## 2026-11-17: proof before a dollar (the owner's rules; read this first)
+## 2026-12-04: the Yoga as a workstation, installed from our domain (read this first)
+
+The owner's decisions: the Yoga becomes the main workstation; Windows is
+erased; the drive is encrypted with a passphrase at power-on; no greeter
+(the session starts by itself); most work in the terminal (tmux on
+Ctrl-a, Neovim), one stripped Firefox, Proton's VPN and Pass, OpenCode
+as the harness; and the first install comes from our domain, not GitHub.
+
+Built, on `ccr-8e065097-tdhp87`, never run on the laptop:
+
+- `nixosConfigurations.yoga` (`modules/yoga-c940/_workstation.nix`): the
+  installed system. One NVMe, a boot partition and LUKS. It follows the
+  same branch as the host, daily, from our cache; it never reboots by
+  itself. Ctrl-Alt-F2 is a signed-in terminal if the desktop fails.
+- `nixosConfigurations.yoga-installer` and `yoga-install`
+  (`_installer.nix`, `_install`, Rust): a small stick. It refuses any
+  drive but the laptop's own, waits for the network (opens the Wi-Fi
+  chooser), asks for the word ERASE, lays the drive out (disko asks for
+  the passphrase), installs the pinned system from the cache, restarts.
+- `image-publish` (`modules/cache/_publish`, Rust) and three steps in
+  the cache workflow: the installer is built, booted under QEMU, and put
+  at `https://cache.kagamizo.com/images/yoga-installer.iso` with its
+  SHA-256 beside it.
+
+Not verified: the install on real hardware (the drive's name, Wi-Fi
+firmware in the installer, the session on Ice Lake graphics); whether
+the cache's domain serves a plain object under `images/`; Neovim is
+installed bare, with no configuration yet (a typed one, through nixvim,
+is the plan: no Lua in a Nix string). A phone's browser cannot write a
+stick: EtchDroid is still used once, on the address above.
+
+## 2026-11-17: proof before a dollar (the owner's rules)
 
 Three rules, all standing:
 
