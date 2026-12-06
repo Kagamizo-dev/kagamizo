@@ -73,6 +73,29 @@ written down. So nothing inside is touched until its files are saved.
   (`account.microsoft.com/devices/recoverykey`; without it the files
   cannot be read by anyone), copy to the SD card, then install inside.
 
+The owner's first run on the laptop (2026-12-06) and what it fixed:
+
+- The installer showed no Wi-Fi: the chooser listed only "Loopback".
+  The cause was one line in `_installer.nix`,
+  `networking.wireless.enable = lib.mkForce false`. In this NixOS,
+  NetworkManager's Wi-Fi is that supplicant. The line is gone, and
+  `checks.yoga-hardware` now fails if it comes back: it holds the
+  installer and both installs to NetworkManager with its supplicant, the
+  complete firmware set, each firmware file this laptop's parts ask for,
+  and the early-boot drivers. A virtual machine has no Wi-Fi card, which
+  is why the boot test never saw this.
+- The laptop has two internal NVMe drives, and the kernel reports read
+  errors on one. No drive's name is built in any more: a drive is
+  external only if the kernel's device tree puts it on USB (or it is a
+  card); `yoga-install` lists internal drives for the owner to pick.
+- The installed system now has the complete firmware set, VMD, `uas`
+  and USB keyboard drivers in early boot, video acceleration, the
+  rotation sensor, thermald, fwupd and weekly trim; no time zone is
+  assumed.
+- Measured: a push to a published stick is about 14 minutes (12.2 to
+  build everything, 0.9 to boot the stick, 0.8 to publish). A workflow
+  of its own for the stick is still to do.
+
 Not built yet, though planned: `yoga-save` ("Check my copy"), the typed
 `workstation.settings` list with its check and its page, an Omarchy-like
 Hyprland configuration, a Neovim configuration, a virtual-machine run of

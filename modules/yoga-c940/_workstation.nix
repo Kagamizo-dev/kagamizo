@@ -75,11 +75,20 @@
       # looks for, and leaves the laptop's own boot entries alone.
       efi.canTouchEfiVariables = !drive.portable;
     };
+    # To start from the laptop's own drive in either firmware mode (VMD),
+    # from a drive on USB (uas is the fast way such drives speak), and to
+    # take the passphrase from a keyboard on USB as well as the built-in.
     initrd.availableKernelModules = [
       "nvme"
+      "vmd"
+      "ahci"
       "xhci_pci"
+      "thunderbolt"
       "usb_storage"
+      "uas"
       "sd_mod"
+      "usbhid"
+      "hid_generic"
     ];
     kernelModules = [ "kvm-intel" ];
     # A Windows partition can be opened and copied from.
@@ -123,7 +132,19 @@
   # Empty until it is set in Settings; the drive's passphrase is the lock.
   users.users.user.initialHashedPassword = "";
   networking.networkmanager.enable = true;
-  time.timeZone = lib.mkForce "America/Chicago";
+  # No time zone is assumed: it is set in Settings (or found by itself).
+  time.timeZone = lib.mkForce null;
+
+  # Every firmware file the kernel may ask for, not a list of ours.
+  hardware = {
+    enableRedistributableFirmware = true;
+    # Video decoded by the graphics chip, and the screen turning with the lid.
+    graphics.extraPackages = [ pkgs.intel-media-driver ];
+    sensor.iio.enable = true;
+  };
+  services.thermald.enable = true;
+  services.fwupd.enable = true;
+  services.fstrim.enable = true;
 
   nix.settings = {
     experimental-features = [

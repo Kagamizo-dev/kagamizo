@@ -20,6 +20,7 @@
 }:
 let
   top = config;
+  inherit (inputs.nixpkgs) lib;
   workstation = self.nixosConfigurations.yoga.config;
   portable = self.nixosConfigurations.yoga-portable.config;
   # The workstation (./_workstation.nix) on one drive.
@@ -85,7 +86,9 @@ in
 
     yoga = workstationOn "yoga" {
       name = "main";
-      device = "/dev/nvme0n1";
+      # No name is built in: the installer points this at the internal
+      # drive the owner picks. The system then finds it by its labels.
+      device = "/dev/yoga-inside";
       portable = false;
     };
     # The same system on a drive that travels. The installer points
@@ -114,7 +117,87 @@ in
 
   perSystem =
     { pkgs, ... }:
+    let
+      # What this laptop's parts ask the kernel's firmware loader for, each
+      # verified present in the image on 2026-12-06: Wi-Fi (Intel AX201),
+      # Bluetooth, graphics (Ice Lake: display, GuC, HuC), sound (Sound
+      # Open Firmware), and the wireless regulatory database.
+      asked = [
+        "iwlwifi-QuZ-a0-hr-b0-77.ucode"
+        "intel/ibt-19-0-4.sfi"
+        "intel/ibt-19-0-4.ddc"
+        "i915/icl_dmc_ver1_09.bin"
+        "i915/icl_guc_70.1.1.bin"
+        "i915/icl_huc_9.0.0.bin"
+        "intel/sof/sof-icl.ri"
+        "intel/sof-tplg/sof-hda-generic-4ch.tplg"
+        "regulatory.db"
+      ];
+      # One image held to what the laptop needs. Evaluation fails, naming
+      # the part, if the network or the early-boot drivers are not there;
+      # the build fails, naming the file, if a firmware file is not.
+      held =
+        name: early:
+        let
+          c = self.nixosConfigurations.${name}.config;
+          # The kernel reads usb-storage and usb_storage as one name.
+          plain = lib.replaceStrings [ "-" ] [ "_" ];
+          present = map plain c.boot.initrd.availableKernelModules;
+          has = m: lib.elem (plain m) present;
+          suffix =
+            {
+              zstd = ".zst";
+              xz = ".xz";
+              none = "";
+            }
+            .${c.hardware.firmwareCompression};
+        in
+        assert lib.assertMsg c.networking.networkmanager.enable "${name}: NetworkManager is off";
+        assert lib.assertMsg c.networking.wireless.enable
+          "${name}: the Wi-Fi supplicant is off, so NetworkManager has no Wi-Fi (the fault of 2026-12-06)";
+        assert lib.assertMsg c.hardware.enableRedistributableFirmware
+          "${name}: not the complete firmware set";
+        assert lib.assertMsg (lib.all has early) "${name}: early boot lacks one of ${toString early}";
+        pkgs.concatText "yoga-hardware-${name}" (
+          map (f: "${c.hardware.firmware}/lib/firmware/${f}${suffix}") asked
+        );
+    in
     {
+      # The installer and both installs of the workstation carry what the
+      # laptop's parts need. A virtual machine has no Wi-Fi card, so the
+      # boot test cannot see this; this check can.
+      checks.yoga-hardware = pkgs.linkFarm "yoga-hardware" [
+        {
+          name = "yoga-installer";
+          # uas brings usb-storage with it, as the module it builds on.
+          path = held "yoga-installer" [
+            "nvme"
+            "uas"
+            "usbhid"
+          ];
+        }
+        {
+          name = "yoga-portable";
+          path = held "yoga-portable" [
+            "nvme"
+            "vmd"
+            "usb_storage"
+            "uas"
+            "usbhid"
+          ];
+        }
+        {
+          name = "yoga";
+          path = held "yoga" [
+            "nvme"
+            "vmd"
+            "usb_storage"
+            "uas"
+            "usbhid"
+          ];
+        }
+      ];
+
       packages = {
         yoga-c940-iso = self.nixosConfigurations.yoga-c940.config.system.build.isoImage;
         yoga-installer-iso = self.nixosConfigurations.yoga-installer.config.system.build.isoImage;
@@ -127,11 +210,13 @@ in
           # carry it, the cache does.
           YOGA_INSTALL = pkgs.writeText "yoga-install.json" (
             builtins.toJSON {
-              disk = workstation.disko.devices.disk.main.device;
-              layout = "${workstation.system.build.diskoScript}";
-              system = builtins.unsafeDiscardStringContext "${workstation.system.build.toplevel}";
-              # The same system for a drive that travels: its layout is
-              # written to wherever `target` points.
+              # Each install: the path its layout writes to, which the
+              # installer points at the drive chosen; the layout; the system.
+              inside = {
+                target = workstation.disko.devices.disk.main.device;
+                layout = "${workstation.system.build.diskoScript}";
+                system = builtins.unsafeDiscardStringContext "${workstation.system.build.toplevel}";
+              };
               portable = {
                 target = portable.disko.devices.disk.portable.device;
                 layout = "${portable.system.build.diskoScript}";

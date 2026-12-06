@@ -24,12 +24,11 @@
 {
   imports = [ (modulesPath + "/installer/cd-dvd/installation-cd-minimal.nix") ];
 
-  networking = {
-    hostName = "yoga-installer";
-    # One way to join a network, the chooser the installer opens.
-    wireless.enable = lib.mkForce false;
-    networkmanager.enable = true;
-  };
+  # The network is left exactly as NixOS's installer sets it: NetworkManager,
+  # which gets its Wi-Fi from the supplicant it switches on itself. Turning
+  # that supplicant off here, as this file once did, left the laptop with
+  # no Wi-Fi at all (the owner's first run, 2026-12-06).
+  networking.hostName = "yoga-installer";
   # The declared drive is ext4, vfat and LUKS: no ZFS in the image.
   boot.supportedFilesystems.zfs = lib.mkForce false;
   isoImage.edition = lib.mkForce "yoga-inst";
@@ -61,6 +60,10 @@
       pkgs.systemd
       pkgs.nix
       pkgs.util-linux
+      pkgs.pciutils
+      pkgs.usbutils
+      pkgs.nvme-cli
+      pkgs.kmod
     ];
     serviceConfig = {
       Type = "idle";
