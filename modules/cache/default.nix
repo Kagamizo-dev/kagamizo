@@ -212,7 +212,7 @@ in
               n:
               # The host, and the Yoga's workstation, which its installer
               # fetches from here by store path (../yoga-c940).
-              n == top.hetzner.host.name || n == "yoga"
+              n == top.hetzner.host.name || n == "yoga" || n == "yoga-portable"
             ) (lib.attrNames top.flake.nixosConfigurations)
           );
         store = "s3://${cfg.bucket}?endpoint=https://${accountId}.r2.cloudflarestorage.com&region=auto&compression=zstd";

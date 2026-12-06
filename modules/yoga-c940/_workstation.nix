@@ -1,33 +1,40 @@
-# The Yoga as a workstation, installed on its own drive (the owner's
-# decision, 2026-12-04: erase Windows, encrypt the drive, no greeter to
-# break, most work in the terminal, one browser).
+# The Yoga as a workstation: one description, installed in two places (the
+# owner's decisions, 2026-12-04 and 12-06).
 #
-#   the drive      one NVMe: a boot partition, and the rest encrypted (LUKS),
-#                  opened with a passphrase at power-on. That passphrase is
-#                  the only lock: the session then starts by itself.
-#   the session    greetd starts niri for `user` with no prompt (../desktop);
-#                  if the session ends, a plain text greeter offers it again.
-#                  The second console (Ctrl-Alt-F2) is always a terminal,
-#                  signed in, for when the desktop does not come up.
-#   updates        the laptop follows the repository as the host does: daily
-#                  it switches to the configuration the followed branch
-#                  declares, downloading what CI built from our own cache.
-#                  It never reboots by itself.
-#   the tools      tmux on Ctrl-a (../tmux), Neovim as the editor, Firefox
-#                  stripped of its services and opening the shell's site,
-#                  Proton's VPN, pass-cli and secretspec for every secret,
-#                  and OpenCode as the agent harness.
+#   where          `yoga-portable` on an external drive, beside whatever
+#                  the laptop's own drive holds, which it never writes to;
+#                  `yoga` on the laptop's own drive, once what was on it has
+#                  been saved. They differ only in the drive (./yoga-c940.nix).
+#   the drive      a boot partition, and the rest encrypted (LUKS), opened
+#                  with a passphrase at power-on. That passphrase is the
+#                  only lock.
+#   the desktop    GNOME, the most settled desktop there is, so that Wi-Fi,
+#                  Bluetooth, displays, sound, power, files and drives are
+#                  all done by clicking. GDM, its own login screen, signs
+#                  `user` in by itself. A second, tiling session (Hyprland)
+#                  is in the login screen's session menu.
+#   the account    `user`, whose password starts empty and is set in
+#                  Settings; sudo asks for none.
+#   the Windows    Files and Disks open an NTFS or BitLocker partition
+#   drive          (BitLocker with its recovery key), to copy from it.
+#   updates        daily, the configuration the followed branch declares,
+#                  from our own cache. It never restarts by itself.
+#   the tools      tmux on Ctrl-a (../tmux), Neovim, Firefox stripped of its
+#                  services and opening the shell's site, Proton's VPN,
+#                  pass-cli and secretspec, and OpenCode as the agent harness.
 {
   cache, # { host; publicKey; }
   flake, # the flake followed, "github:owner/repo/branch"
   opencodeConfig, # ../openrouter/opencode.nix
   secretspec,
+  name, # the configuration's own name, which it follows
+  drive, # { name; device; portable; }: the one drive it lives on
 }:
-{ pkgs, ... }:
+{ pkgs, lib, ... }:
 {
-  disko.devices.disk.main = {
+  disko.devices.disk.${drive.name} = {
     type = "disk";
-    device = "/dev/nvme0n1";
+    inherit (drive) device;
     content = {
       type = "gpt";
       partitions = {
@@ -64,7 +71,9 @@
     loader = {
       systemd-boot.enable = true;
       systemd-boot.configurationLimit = 10;
-      efi.canTouchEfiVariables = true;
+      # A drive that travels starts from the fallback path every firmware
+      # looks for, and leaves the laptop's own boot entries alone.
+      efi.canTouchEfiVariables = !drive.portable;
     };
     initrd.availableKernelModules = [
       "nvme"
@@ -73,7 +82,48 @@
       "sd_mod"
     ];
     kernelModules = [ "kvm-intel" ];
+    # A Windows partition can be opened and copied from.
+    supportedFilesystems = [ "ntfs" ];
   };
+
+  # GNOME with its own login screen, signed in by itself; Hyprland beside it.
+  services = {
+    displayManager = {
+      gdm.enable = true;
+      autoLogin = {
+        enable = true;
+        user = "user";
+      };
+    };
+    desktopManager.gnome.enable = true;
+    # The second console is a terminal, signed in: the way in when the
+    # desktop does not start.
+    getty.autologinUser = "user";
+  };
+  # GDM signs in before the first console is its own (nixpkgs' known race).
+  systemd.services = {
+    "getty@tty1".enable = false;
+    "autovt@tty1".enable = false;
+  };
+  programs.hyprland.enable = true;
+  # What GNOME brings that this machine has no use for.
+  environment.gnome.excludePackages = [
+    pkgs.gnome-tour
+    pkgs.gnome-maps
+    pkgs.gnome-weather
+    pkgs.gnome-contacts
+    pkgs.gnome-music
+    pkgs.gnome-software
+    pkgs.epiphany
+    pkgs.geary
+    pkgs.totem
+    pkgs.yelp
+    pkgs.simple-scan
+  ];
+  # Empty until it is set in Settings; the drive's passphrase is the lock.
+  users.users.user.initialHashedPassword = "";
+  networking.networkmanager.enable = true;
+  time.timeZone = lib.mkForce "America/Chicago";
 
   nix.settings = {
     experimental-features = [
@@ -88,14 +138,10 @@
 
   system.autoUpgrade = {
     enable = true;
-    flake = "${flake}#yoga";
+    flake = "${flake}#${name}";
     dates = "daily";
     allowReboot = false;
   };
-
-  # The second console is a terminal, signed in: the way in when the desktop
-  # does not start.
-  services.getty.autologinUser = "user";
 
   programs = {
     neovim = {
@@ -104,7 +150,12 @@
       viAlias = true;
       vimAlias = true;
     };
+    firefox.enable = true;
     firefox.policies = {
+      DisableTelemetry = true;
+      DisableFirefoxStudies = true;
+      DontCheckDefaultBrowser = true;
+      OverrideFirstRunPage = "";
       DisablePocket = true;
       DisableFirefoxAccounts = true;
       DisableFormHistory = true;
@@ -171,6 +222,8 @@
       pkgs.gh
       pkgs.unzip
       pkgs.wl-clipboard
+      pkgs.kitty # the tiling session's terminal
+      pkgs.ntfs3g
     ];
   };
 }

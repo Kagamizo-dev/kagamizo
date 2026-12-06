@@ -21,6 +21,30 @@
 let
   top = config;
   workstation = self.nixosConfigurations.yoga.config;
+  portable = self.nixosConfigurations.yoga-portable.config;
+  # The workstation (./_workstation.nix) on one drive.
+  workstationOn =
+    name: drive:
+    inputs.nixpkgs.lib.nixosSystem {
+      modules = [
+        inputs.disko.nixosModules.disko
+        ./_nixos.nix
+        (withSystem "x86_64-linux" (
+          { config, ... }:
+          import ./_workstation.nix {
+            cache = { inherit (top.cache) host publicKey; };
+            inherit (top.hetzner.host) flake;
+            opencodeConfig = config.packages.opencode-config;
+            inherit (config.packages) secretspec;
+            inherit name drive;
+          }
+        ))
+      ]
+      ++ (with self.nixosModules; [
+        tools
+        tmux
+      ]);
+    };
 in
 {
   flake.nixosConfigurations = {
@@ -59,27 +83,18 @@ in
       ]);
     };
 
-    yoga = inputs.nixpkgs.lib.nixosSystem {
-      modules = [
-        inputs.disko.nixosModules.disko
-        ./_nixos.nix
-        (withSystem "x86_64-linux" (
-          { config, ... }:
-          import ./_workstation.nix {
-            cache = { inherit (top.cache) host publicKey; };
-            inherit (top.hetzner.host) flake;
-            opencodeConfig = config.packages.opencode-config;
-            inherit (config.packages) secretspec;
-          }
-        ))
-      ]
-      ++ (with self.nixosModules; [
-        tools
-        tmux
-        desktop
-      ]);
+    yoga = workstationOn "yoga" {
+      name = "main";
+      device = "/dev/nvme0n1";
+      portable = false;
     };
-
+    # The same system on a drive that travels. The installer points
+    # /dev/yoga-target at the drive chosen, which is never the laptop's own.
+    yoga-portable = workstationOn "yoga-portable" {
+      name = "portable";
+      device = "/dev/yoga-target";
+      portable = true;
+    };
     yoga-installer = inputs.nixpkgs.lib.nixosSystem {
       modules = [
         ./_nixos.nix
@@ -89,6 +104,7 @@ in
             plan = config.packages.yoga-install.YOGA_INSTALL;
             install = config.packages.yoga-install;
             layout = workstation.system.build.diskoScript;
+            portableLayout = portable.system.build.diskoScript;
           }
         ))
       ];
@@ -114,6 +130,13 @@ in
               disk = workstation.disko.devices.disk.main.device;
               layout = "${workstation.system.build.diskoScript}";
               system = builtins.unsafeDiscardStringContext "${workstation.system.build.toplevel}";
+              # The same system for a drive that travels: its layout is
+              # written to wherever `target` points.
+              portable = {
+                target = portable.disko.devices.disk.portable.device;
+                layout = "${portable.system.build.diskoScript}";
+                system = builtins.unsafeDiscardStringContext "${portable.system.build.toplevel}";
+              };
               substituter = "https://${top.cache.host}";
               key = top.cache.publicKey;
               inherit (top.cache) host;

@@ -2,14 +2,17 @@
 # own drive. It is small: it carries the installer and the layout script,
 # not the system, which it fetches from our cache by its pinned store path.
 #
-# On its first console `yoga-install` (./_install) starts by itself: it
-# finds the drive, waits for the network (opening the Wi-Fi chooser), asks
-# for the word ERASE, lays the drive out (asking for its passphrase),
+# On its first console `yoga-install` (./_install) starts by itself, with a
+# choice and no erasing: install on an external drive (the laptop's own is
+# not touched), install inside the laptop, or look at the drives. Either
+# install waits for the network (opening the Wi-Fi chooser), asks for the
+# word ERASE for that drive, lays it out (asking for its passphrase),
 # installs, and restarts. The second console is a signed-in terminal.
 {
   plan, # the installer's plan, as a file (yoga-c940.nix)
   install, # yoga-install
   layout, # disko's script for the workstation's declared drive
+  portableLayout, # and for the drive that travels
 }:
 {
   lib,
@@ -34,6 +37,7 @@
   environment.etc = {
     "yoga-install.json".source = plan;
     "yoga-layout".source = layout;
+    "yoga-portable-layout".source = portableLayout;
   };
 
   environment.systemPackages = [
@@ -56,6 +60,7 @@
       pkgs.cryptsetup
       pkgs.systemd
       pkgs.nix
+      pkgs.util-linux
     ];
     serviceConfig = {
       Type = "idle";

@@ -54,12 +54,33 @@ Built, on `ccr-8e065097-tdhp87`, never run on the laptop:
   at `https://cache.kagamizo.com/images/yoga-installer.iso` with its
   SHA-256 beside it.
 
-Not verified: the install on real hardware (the drive's name, Wi-Fi
-firmware in the installer, the session on Ice Lake graphics); whether
-the cache's domain serves a plain object under `images/`; Neovim is
-installed bare, with no configuration yet (a typed one, through nixvim,
-is the plan: no Lua in a Nix string). A phone's browser cannot write a
-stick: EtchDroid is still used once, on the address above.
+Changed on 2026-12-06, after the owner's corrections: the laptop shows
+"no boot device", Windows is BitLocker-locked and no recovery key is
+written down. So nothing inside is touched until its files are saved.
+
+- The desktop is **GNOME with GDM** signing `user` in by itself, and
+  Hyprland as a second session (bare, nixpkgs' default configuration).
+  niri and the egui shell stay on the live USB.
+- `nixosConfigurations.yoga-portable`: the same system on an external
+  drive (`/dev/yoga-target`, which the installer points at the drive
+  chosen). It starts from the firmware's fallback path and leaves the
+  laptop's boot entries alone. Both systems are in the cache.
+- `yoga-install` is a menu and erases nothing by itself: install on an
+  external drive (the internal one is never offered, nor the stick, nor
+  anything under 28 GB), install inside, or look.
+- The plan from there: boot the external drive, open Disks and Files,
+  unlock Windows' partition with the recovery key
+  (`account.microsoft.com/devices/recoverykey`; without it the files
+  cannot be read by anyone), copy to the SD card, then install inside.
+
+Not built yet, though planned: `yoga-save` ("Check my copy"), the typed
+`workstation.settings` list with its check and its page, an Omarchy-like
+Hyprland configuration, a Neovim configuration, a virtual-machine run of
+the whole install, Forgejo at `git.jingzo.org` with the two-way sync.
+
+Not verified: any of it on the laptop; whether GDM takes an empty
+password after a logout; the time zone is set to America/Chicago by my
+assumption, not the owner's word.
 
 ## 2026-11-17: proof before a dollar (the owner's rules)
 

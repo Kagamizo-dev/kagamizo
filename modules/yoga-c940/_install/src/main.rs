@@ -1,24 +1,27 @@
-//! yoga-install: puts the workstation on the Yoga's own drive (./lib.rs).
+//! yoga-install: puts the workstation on a drive (./lib.rs).
 //!
-//! It runs by itself on the installer stick's first console and does, in
-//! order, saying each step as it goes:
+//! It runs by itself on the installer stick's first console and starts
+//! with a choice. It erases nothing by itself.
 //!
-//!   1. finds the laptop's drive and refuses anything else;
-//!   2. waits for the network, opening the Wi-Fi chooser if there is none;
-//!   3. asks for the word ERASE, typed whole;
-//!   4. lays the drive out (the passphrase for the drive is asked here,
-//!      twice, by the disk tool itself, and is never seen by this program);
-//!   5. installs the pinned system from our cache;
-//!   6. waits for Enter, then restarts into it.
+//!   1  Install on an external drive   beside whatever the laptop holds;
+//!                                     the laptop's own drive is not
+//!                                     opened, mounted or written
+//!   2  Install inside the laptop      on the laptop's own drive, erasing it
+//!   3  Look                           read only: the drives this machine has
 //!
-//! Anything that fails stops it there with the reason; nothing is erased
-//! before step 4. `yoga-install --look` does steps 1 and 2 only.
+//! Either install does, in order, saying each step: the drive, the
+//! network (opening the Wi-Fi chooser if there is none), the word ERASE
+//! typed whole for that drive, the layout (the drive's passphrase is asked
+//! here, twice, by the disk tool itself, and is never seen by this
+//! program), the pinned system from our cache, and a restart. Anything
+//! that fails stops there with the reason; nothing is erased before the
+//! word is typed.
 use std::io::{BufRead, Write};
 use std::net::ToSocketAddrs;
 use std::path::Path;
 use std::process::{Command, ExitCode};
 use std::time::Duration;
-use yoga_install::{confirmed, drive, install, Plan, ERASE};
+use yoga_install::{chosen, confirmed, drive, externals, install, stick, Plan, ERASE};
 
 fn say(text: &str) {
     println!("\n== {text}");
@@ -44,14 +47,8 @@ fn ran(program: &str, args: &[String]) -> Result<(), String> {
     }
 }
 
-fn run(look: bool) -> Result<(), String> {
-    let plan: Plan = serde_json::from_str(include_str!(env!("YOGA_INSTALL"))).map_err(|e| format!("the plan does not read: {e}"))?;
-
-    say("1 of 6: the drive");
-    let found = drive(Path::new("/sys"), &plan.disk)?;
-    println!("{}: {} ({} GB). This is the drive that will be erased.", plan.disk, found.model, found.gigabytes);
-
-    say("2 of 6: the network");
+fn network(plan: &Plan) {
+    say("the network");
     while !online(&plan.host) {
         println!("{} cannot be reached. Choose a Wi-Fi network in the screen that opens, then leave it.", plan.host);
         println!("Press Enter to open it.");
@@ -60,40 +57,106 @@ fn run(look: bool) -> Result<(), String> {
         std::thread::sleep(Duration::from_secs(4));
     }
     println!("{} answers.", plan.host);
-    if look {
-        println!("\nLooked only: nothing was changed.");
-        return Ok(());
-    }
+}
 
-    say("3 of 6: your word");
-    println!("Everything on {} will be erased: Windows and every file on it. This cannot be undone.", plan.disk);
+/// The word, the layout, the system, the restart: the same for any drive.
+fn onto(plan: &Plan, device: &str, what_is_lost: &str, layout: &str, system: &str, after: &str) -> Result<(), String> {
+    say("your word");
+    println!("Everything on {device} will be erased: {what_is_lost}. This cannot be undone.");
     print!("Type {ERASE} and press Enter to go on; anything else stops here: ");
     if !confirmed(&line()) {
         return Err("stopped: nothing was erased".into());
     }
-
-    say("4 of 6: the drive is laid out");
+    say("the drive is laid out");
     println!("You are now asked for the drive's passphrase, twice. You will type it at every power-on, so choose one you will keep.");
-    ran(&plan.layout, &[])?;
-
-    say("5 of 6: the system is installed from our cache");
-    let command = install(&plan);
+    ran(layout, &[])?;
+    say("the system is installed from our cache");
+    let command = install(plan, system);
     ran(&command[0], &command[1..])?;
-
-    say("6 of 6: done");
-    println!("The workstation is installed. Press Enter, take the stick out when the screen goes dark, and it starts from its own drive.");
+    say("done");
+    println!("{after}");
     line();
     ran("systemctl", &["reboot".to_owned()])
 }
 
+fn inside(plan: &Plan) -> Result<(), String> {
+    say("the laptop's own drive");
+    let found = drive(Path::new("/sys"), &plan.disk)?;
+    println!("{}: {} ({} GB).", plan.disk, found.model, found.gigabytes);
+    network(plan);
+    onto(plan, &plan.disk, "Windows and every file on it", &plan.layout, &plan.system, "The workstation is installed. Press Enter, take the stick out when the screen goes dark, and it starts from its own drive.")
+}
+
+fn outside(plan: &Plan) -> Result<(), String> {
+    say("the external drive");
+    let mounts = std::fs::read_to_string("/proc/mounts").unwrap_or_default();
+    let offered = externals(Path::new("/sys"), &plan.disk, stick(&mounts).as_deref());
+    if offered.is_empty() {
+        return Err("no external drive of 32 GB or more is plugged in besides this stick. Plug one in and choose again".into());
+    }
+    for (i, e) in offered.iter().enumerate() {
+        println!("  {}  {}  {} ({} GB)", i + 1, e.device, e.model, e.gigabytes);
+    }
+    println!("The laptop's own drive ({}) is not on this list and is not touched.", plan.disk);
+    print!("Which one? Its number, then Enter: ");
+    let Some(pick) = chosen(&line(), offered.len()) else {
+        return Err("stopped: that is not a number on the list".into());
+    };
+    let target = &offered[pick];
+    // The layout writes to one fixed path; it is pointed at the drive chosen.
+    let _ = std::fs::remove_file(&plan.portable.target);
+    std::os::unix::fs::symlink(&target.device, &plan.portable.target).map_err(|e| format!("{}: {e}", plan.portable.target))?;
+    network(plan);
+    onto(
+        plan,
+        &format!("{} ({}, {} GB)", target.device, target.model, target.gigabytes),
+        "every file on that external drive",
+        &plan.portable.layout,
+        &plan.portable.system,
+        "The workstation is on the external drive. Press Enter, take this stick out when the screen goes dark, then hold F12 at the Lenovo logo and choose the external drive.",
+    )
+}
+
+fn look(plan: &Plan) -> Result<(), String> {
+    say("what this machine has (nothing is changed)");
+    match drive(Path::new("/sys"), &plan.disk) {
+        Ok(found) => println!("The laptop's own drive, {}: {} ({} GB). It is seen.", plan.disk, found.model, found.gigabytes),
+        Err(why) => println!("The laptop's own drive: {why}."),
+    }
+    let _ = Command::new("lsblk").args(["-o", "NAME,SIZE,TYPE,FSTYPE,LABEL,MODEL"]).status();
+    println!("\nA partition whose FSTYPE reads BitLocker is locked: it needs its 48-digit recovery key to be read.");
+    Ok(())
+}
+
+fn run() -> Result<(), String> {
+    let plan: Plan = serde_json::from_str(include_str!(env!("YOGA_INSTALL"))).map_err(|e| format!("the plan does not read: {e}"))?;
+    loop {
+        println!("\n  1  Install on an external drive (the laptop's own drive is not touched)");
+        println!("  2  Install inside the laptop (erases the laptop's own drive)");
+        println!("  3  Look at the drives (changes nothing)");
+        print!("Which? 1, 2 or 3, then Enter: ");
+        let outcome = match chosen(&line(), 3) {
+            Some(0) => outside(&plan),
+            Some(1) => inside(&plan),
+            Some(2) => look(&plan),
+            _ => {
+                println!("That is not 1, 2 or 3.");
+                continue;
+            }
+        };
+        if let Err(why) = outcome {
+            println!("\nyoga-install: {why}.");
+        }
+    }
+}
+
 fn main() -> ExitCode {
-    let look = std::env::args().nth(1).as_deref() == Some("--look");
-    println!("The Yoga's installer. It installs the Kagamizo workstation on this laptop's own drive.");
-    match run(look) {
+    println!("The Yoga's installer. It erases nothing until you choose a drive and type the word.");
+    match run() {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
             println!("\nyoga-install: {e}");
-            println!("Nothing more is done. For a terminal press Ctrl-Alt-F2; `sudo yoga-install` there starts again.");
+            println!("For a terminal press Ctrl-Alt-F2; `sudo yoga-install` there starts again.");
             ExitCode::FAILURE
         }
     }
