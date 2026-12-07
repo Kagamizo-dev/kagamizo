@@ -68,7 +68,11 @@
 
     with subtest("choice 5 opens the workspace"):
         machine.send_chars("5\n")
-        machine.wait_until_succeeds("tmux has-session -t yoga")
+        # The client attaches once every window is made; a window whose
+        # program ended would be gone two seconds later.
+        machine.wait_until_tty_matches("1", "yoga")
+        machine.wait_until_succeeds("tmux list-clients -t yoga | grep -q .")
+        machine.sleep(2)
         windows = machine.succeed("tmux list-windows -t yoga -F '#{window_name}:#{window_panes}'").split()
         assert windows == ["watch:2", "terminal:1", "install:1"], windows
         machine.succeed("tmux detach-client -s yoga")
