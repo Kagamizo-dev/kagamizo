@@ -46,6 +46,17 @@ let
         tmux
       ]);
     };
+  # The installer stick's own part (./_stick.nix), for the ISO and the test.
+  stick =
+    config:
+    import ./_stick.nix {
+      plan = config.packages.yoga-install.YOGA_INSTALL;
+      install = config.packages.yoga-install;
+      opencodeConfig = config.packages.opencode-config;
+      inherit (config.packages) secretspec pass-cli;
+      layout = workstation.system.build.diskoScript;
+      portableLayout = portable.system.build.diskoScript;
+    };
 in
 {
   flake.nixosConfigurations = {
@@ -103,14 +114,7 @@ in
         ./_nixos.nix
         (withSystem "x86_64-linux" (
           { config, ... }:
-          import ./_installer.nix {
-            plan = config.packages.yoga-install.YOGA_INSTALL;
-            install = config.packages.yoga-install;
-            opencodeConfig = config.packages.opencode-config;
-            inherit (config.packages) secretspec pass-cli;
-            layout = workstation.system.build.diskoScript;
-            portableLayout = portable.system.build.diskoScript;
-          }
+          import ./_installer.nix (stick config)
         ))
         self.nixosModules.tmux
       ];
@@ -169,6 +173,15 @@ in
       # The installer and both installs of the workstation carry what the
       # laptop's parts need. A virtual machine has no Wi-Fi card, so the
       # boot test cannot see this; this check can.
+      # The whole inside install, on a virtual machine (./_test.nix).
+      checks.yoga-install = pkgs.testers.runNixOSTest (
+        import ./_test.nix {
+          stick = stick config;
+          system = workstation.system.build.toplevel;
+          inherit (top.cache) host;
+        }
+      );
+
       checks.yoga-hardware = pkgs.linkFarm "yoga-hardware" [
         {
           name = "yoga-installer";

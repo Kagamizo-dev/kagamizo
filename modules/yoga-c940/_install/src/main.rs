@@ -93,18 +93,18 @@ fn onto(plan: &Plan, target: &Drive, how: &Install, kept: &str, after: &str, cle
         return Err("stopped: nothing was erased".into());
     }
     if clear_marker {
-        // A drive that was half of an Intel RST pair still carries the
-        // record of it, and the kernel holds such a drive. It is let go
-        // and the record wiped, so the layout meets a free, plain drive.
-        say("the old RAID record on the drive is cleared");
+        // A drive that was half of an Intel RST pair is held by the kernel
+        // as such; it is let go first.
         let _ = Command::new("mdadm").args(["--stop", "--scan"]).status();
-        ran("wipefs", &["--all".to_owned(), "--force".to_owned(), target.device.clone()])?;
     }
+    // Both ends go: the old partition tables and any RAID record live
+    // there. A drive that will not take this will not take a system.
     say("the drive is cleared at both ends and asked to confirm it kept the writes");
     if let Err(why) = takes_writes(Path::new(&target.device)) {
         health();
         return Err(format!("{} refused to be written ({why}). Nothing was installed. A drive that reads but will not write has failed and needs replacing; the kernel's and the drive's own account is above", target.device));
     }
+    let _ = Command::new("wipefs").args(["--all", "--force", &target.device]).status();
     // The layout writes to one fixed path, pointed here at the drive chosen.
     let _ = std::fs::remove_file(&how.target);
     std::os::unix::fs::symlink(&target.device, &how.target).map_err(|e| format!("{}: {e}", how.target))?;
