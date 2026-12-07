@@ -137,9 +137,58 @@ pub fn externals(all: &[Drive], stick: Option<&str>) -> Vec<Drive> {
     all.iter().filter(|d| d.attached != Attached::Inside && Some(&d.device) != stick.as_ref() && d.gigabytes >= SMALLEST).cloned().collect()
 }
 
-/// The drives inside the laptop that could hold the system.
-pub fn internals(all: &[Drive]) -> Vec<Drive> {
-    all.iter().filter(|d| d.attached == Attached::Inside && d.gigabytes >= SMALLEST).cloned().collect()
+/// The smallest internal drive the system is put on, in gigabytes. A
+/// cache part beside the main drive (an Optane module) is far below it.
+pub const SMALLEST_INSIDE: u64 = 100;
+
+/// The drives the kernel has logged read or write errors on since it
+/// started, by device name, from its own messages. A drive that fails to
+/// read is not one to put a system on.
+pub fn faulty(messages: &str) -> std::collections::BTreeSet<String> {
+    let mut found = std::collections::BTreeSet::new();
+    for line in messages.lines().filter(|l| l.contains("I/O error") || l.contains("I/O Error") || l.contains("medium error")) {
+        // "… critical medium error, dev nvme0n1, sector …", "Buffer I/O
+        // error on dev nvme0n1, logical block …", "nvme0n1: I/O Cmd(0x2) …".
+        if let Some(at) = line.find("dev ") {
+            let name: String = line[at + 4..].chars().take_while(|c| c.is_ascii_alphanumeric()).collect();
+            if !name.is_empty() {
+                found.insert(whole(&name).to_owned());
+            }
+        }
+        for word in line.split_whitespace() {
+            if let Some(name) = word.strip_suffix(':') {
+                if (name.starts_with("nvme") || name.starts_with("sd") || name.starts_with("mmcblk")) && name.chars().all(|c| c.is_ascii_alphanumeric()) {
+                    found.insert(whole(name).to_owned());
+                }
+            }
+        }
+    }
+    found
+}
+
+/// The drives inside the laptop, each with whether the system may be put
+/// on it: large enough, and with no error logged against it.
+pub fn internals(all: &[Drive], faulty: &std::collections::BTreeSet<String>) -> Vec<(Drive, Result<(), String>)> {
+    all.iter()
+        .filter(|d| d.attached == Attached::Inside)
+        .map(|d| {
+            let name = d.device.trim_start_matches("/dev/");
+            let fit = if faulty.contains(name) {
+                Err("reporting read errors, not used".to_owned())
+            } else if d.gigabytes < SMALLEST_INSIDE {
+                Err(format!("under {SMALLEST_INSIDE} GB, not a main drive"))
+            } else {
+                Ok(())
+            };
+            (d.clone(), fit)
+        })
+        .collect()
+}
+
+/// Whether the storage controller is in Intel's RAID (RST) mode, from the
+/// machine's own list of PCI devices.
+pub fn raid_mode(pci: &str) -> bool {
+    pci.lines().any(|l| l.contains("RAID bus controller") || l.contains("[RAID mode]"))
 }
 
 /// The drive the running stick is on, from the mount table: whatever is
@@ -232,7 +281,6 @@ mod tests {
             assert!(offered.iter().all(|d| d.attached != Attached::Inside), "{stick:?}");
         }
         assert_eq!(names(&externals(&all, Some("sda"))), ["/dev/sdb"]);
-        assert_eq!(names(&internals(&all)), ["/dev/nvme0n1", "/dev/nvme1n1"]);
     }
 
     #[test]
@@ -245,7 +293,8 @@ mod tests {
         ]);
         let all = drives(&root);
         assert_eq!(names(&externals(&all, None)), ["/dev/nvme0n1"]);
-        assert_eq!(names(&internals(&all)), ["/dev/sda"]);
+        let inside = internals(&all, &Default::default());
+        assert_eq!((inside.len(), inside[0].0.device.as_str(), inside[0].1.is_ok()), (1, "/dev/sda", true));
     }
 
     #[test]
@@ -260,7 +309,46 @@ mod tests {
         // sda is the stick, sdb is 15 GB; the 64 GB drive and the card remain.
         assert_eq!(names(&externals(&all, Some("sda1"))), ["/dev/mmcblk0", "/dev/sdc"]);
         assert!(externals(&drives(&machine(&[("sda", "pci0000:00/usb1/1-1", "30000000")])), Some("sda")).is_empty());
-        assert!(internals(&all).is_empty());
+        assert!(internals(&all, &Default::default()).is_empty());
+    }
+
+    /// The kernel's errors as the owner's laptop printed them, 2026-12-07.
+    const ERRORS: &str = "[Sun Dec  6 20:52:42 2026] nvme0n1: I/O Cmd(0x2) @ LBA 57149432, 8 blocks, I/O Error (sct 0x2 / sc 0x81) MORE DNR\n[Sun Dec  6 20:52:42 2026] critical medium error, dev nvme0n1, sector 57149432 op 0x0:(READ) flags 0x80700 phys_seg 1 prio class 2\n[Sun Dec  6 20:52:42 2026] Buffer I/O error on dev nvme0n1, logical block 7143679, async page read\n";
+
+    #[test]
+    fn the_drive_the_kernel_could_not_read_is_named() {
+        assert_eq!(faulty(ERRORS).into_iter().collect::<Vec<_>>(), ["nvme0n1"]);
+        assert!(faulty("[ 1.0] usb 1-1: new high-speed USB device\n[ 2.0] EXT4-fs (dm-0): mounted\n").is_empty());
+        assert_eq!(faulty("Buffer I/O error on dev sdb1, logical block 3, async page read\n").into_iter().collect::<Vec<_>>(), ["sdb"]);
+    }
+
+    #[test]
+    fn the_failing_cache_part_cannot_be_installed_on_and_the_main_drive_can() {
+        // The owner's laptop on its second start: the 29 GB part is nvme0n1
+        // and is the one with errors; the 512 GB drive is nvme1n1.
+        let root = machine(&[
+            ("nvme0n1", "pci0000:00/0000:00:1d.0/0000:55:00.0/nvme/nvme0", "57149440"),
+            ("nvme1n1", "pci0000:00/0000:00:1d.4/0000:56:00.0/nvme/nvme1", "1000215216"),
+            ("sda", "pci0000:00/0000:00:14.0/usb3/3-4/host0", "244277248"),
+        ]);
+        let inside = internals(&drives(&root), &faulty(ERRORS));
+        let fits: Vec<(&str, bool)> = inside.iter().map(|(d, fit)| (d.device.as_str(), fit.is_ok())).collect();
+        assert_eq!(fits, [("/dev/nvme0n1", false), ("/dev/nvme1n1", true)]);
+        assert!(inside[0].1.as_ref().unwrap_err().contains("read errors"));
+        // With no error logged, the small part is still not a main drive.
+        let quiet = internals(&drives(&root), &Default::default());
+        assert!(quiet[0].1.as_ref().unwrap_err().contains("not a main drive"));
+        // And if the names swap, as they did between two starts, the fault
+        // follows the drive that has it, not the name.
+        let swapped = "critical medium error, dev nvme1n1, sector 57149432 op 0x0:(READ)\n";
+        let other = internals(&drives(&root), &faulty(swapped));
+        assert!(other.iter().all(|(_, fit)| fit.is_err()));
+    }
+
+    #[test]
+    fn the_controllers_raid_mode_is_read_from_the_hardware_list() {
+        assert!(raid_mode("00:17.0 RAID bus controller [0104]: Intel Corporation 82801 Mobile SATA Controller [RAID mode] [8086:282a] (rev 30)\n"));
+        assert!(!raid_mode("00:17.0 SATA controller [0106]: Intel Corporation Ice Lake-LP SATA Controller [AHCI mode] [8086:34d3] (rev 30)\n"));
     }
 
     #[test]

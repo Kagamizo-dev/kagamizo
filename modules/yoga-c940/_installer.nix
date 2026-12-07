@@ -64,6 +64,7 @@
       pkgs.usbutils
       pkgs.nvme-cli
       pkgs.kmod
+      pkgs.mdadm
     ];
     serviceConfig = {
       Type = "idle";

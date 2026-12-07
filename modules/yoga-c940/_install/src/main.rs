@@ -25,7 +25,7 @@ use std::net::ToSocketAddrs;
 use std::path::Path;
 use std::process::{Command, ExitCode};
 use std::time::Duration;
-use yoga_install::{chosen, confirmed, drives, externals, install, internals, stick, Drive, Install, Plan, ERASE};
+use yoga_install::{chosen, confirmed, drives, externals, faulty, install, internals, raid_mode, stick, Drive, Install, Plan, ERASE};
 
 fn say(text: &str) {
     println!("\n== {text}");
@@ -76,7 +76,7 @@ fn pick(offered: &[Drive]) -> Result<&Drive, String> {
 
 /// The word, the layout, the system, the restart: the same for any drive.
 /// `kept` says, in the same breath as what is erased, what is not touched.
-fn onto(plan: &Plan, target: &Drive, how: &Install, kept: &str, after: &str) -> Result<(), String> {
+fn onto(plan: &Plan, target: &Drive, how: &Install, kept: &str, after: &str, clear_marker: bool) -> Result<(), String> {
     network(plan);
     say("your word");
     println!("Everything on {} ({}, {} GB, {}) will be erased. This cannot be undone.", target.device, target.model, target.gigabytes, target.attached);
@@ -84,6 +84,14 @@ fn onto(plan: &Plan, target: &Drive, how: &Install, kept: &str, after: &str) -> 
     print!("Type {ERASE} and press Enter to go on; anything else stops here: ");
     if !confirmed(&line()) {
         return Err("stopped: nothing was erased".into());
+    }
+    if clear_marker {
+        // A drive that was half of an Intel RST pair still carries the
+        // record of it, and the kernel holds such a drive. It is let go
+        // and the record wiped, so the layout meets a free, plain drive.
+        say("the old RAID record on the drive is cleared");
+        let _ = Command::new("mdadm").args(["--stop", "--scan"]).status();
+        ran("wipefs", &["--all".to_owned(), "--force".to_owned(), target.device.clone()])?;
     }
     // The layout writes to one fixed path, pointed here at the drive chosen.
     let _ = std::fs::remove_file(&how.target);
@@ -114,19 +122,39 @@ fn outside(plan: &Plan) -> Result<(), String> {
     }
     println!("Drives on USB or a card, besides this stick. Nothing inside the laptop is on this list.");
     let target = pick(&offered)?;
-    onto(plan, target, &plan.portable, "Nothing inside the laptop is opened, mounted or written.", "The workstation is on the external drive. Press Enter, take this stick out when the screen goes dark, then hold F12 at the Lenovo logo and choose the external drive.")
+    onto(plan, target, &plan.portable, "Nothing inside the laptop is opened, mounted or written.", "The workstation is on the external drive. Press Enter, take this stick out when the screen goes dark, then hold F12 at the Lenovo logo and choose the external drive.", false)
+}
+
+/// What a command prints, or nothing if it cannot be run.
+fn output(program: &str, args: &[&str]) -> String {
+    Command::new(program).args(args).output().map(|o| String::from_utf8_lossy(&o.stdout).into_owned()).unwrap_or_default()
 }
 
 fn inside(plan: &Plan) -> Result<(), String> {
     say("a drive inside the laptop");
     let (all, _) = here();
-    let offered = internals(&all);
-    if offered.is_empty() {
-        return Err("this machine shows no drive inside it of 32 GB or more".into());
+    let errors = faulty(&output("dmesg", &["--nopager"]));
+    let found = internals(&all, &errors);
+    for (d, fit) in found.iter().filter(|(_, fit)| fit.is_err()) {
+        println!("  -  {}  {}, {} GB: {}", d.device, d.model, d.gigabytes, fit.as_ref().unwrap_err());
     }
-    println!("Drives inside the laptop. Whatever is on the one you pick is lost: Windows, and every file on it.");
+    let offered: Vec<Drive> = found.into_iter().filter(|(_, fit)| fit.is_ok()).map(|(d, _)| d).collect();
+    if offered.is_empty() {
+        return Err("this machine shows no drive inside it that the system can be put on".into());
+    }
+    println!("Drives inside the laptop that can take the system. Whatever is on the one you pick is lost: Windows, and every file on it.");
     let target = pick(&offered)?;
-    onto(plan, target, &plan.inside, "Any other drive is left as it is.", "The workstation is installed. Press Enter, take the stick out when the screen goes dark, and it starts from its own drive.")
+    if raid_mode(&output("lspci", &[])) {
+        say("the firmware's storage mode");
+        println!("This laptop's storage controller is in Intel RST (RAID) mode, which paired this drive with a cache part.");
+        println!("If the laptop does not start from the drive after this install, open the firmware setup (F2 at the");
+        println!("Lenovo logo), set the storage controller mode to AHCI, and save. It is safe to do that first.");
+        print!("Type GO and press Enter to install now; anything else stops here so you can change it first: ");
+        if line().trim() != "GO" {
+            return Err("stopped: nothing was erased".into());
+        }
+    }
+    onto(plan, target, &plan.inside, "Any other drive is left as it is.", "The workstation is installed. Press Enter, take the stick out when the screen goes dark, and it starts from its own drive.", true)
 }
 
 /// A command's output, shown; a missing command is said, not fatal.

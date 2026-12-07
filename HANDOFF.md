@@ -96,6 +96,28 @@ The owner's first run on the laptop (2026-12-06) and what it fixed:
   build everything, 0.9 to boot the stick, 0.8 to publish). A workflow
   of its own for the stick is still to do.
 
+The owner's second run (2026-12-07): Wi-Fi works; the external-drive
+install completed and booted GNOME (slow, from a USB disk). The laptop
+is an Intel Optane H10 in RST "RAID mode": a 512 GB drive and a 29 GB
+Optane part, which has an unreadable spot and is the likely cause of
+"no boot device". The owner then decided: **Windows goes with no
+backup; install inside now.** `yoga-open` and `yoga-save` are dropped.
+
+For that, `yoga-install`'s inside install now refuses a drive the
+kernel logged errors on and any internal drive under 100 GB (the Optane
+part on both counts), releases and wipes the old Intel RST record on the
+chosen drive before the layout, and, when the controller is in RAID
+mode, says so and names the firmware setting (AHCI) before going on.
+Untested on the laptop: whether the firmware starts from the drive in
+RST mode.
+
+Next (the owner, 2026-12-07): every device registers to our domain,
+reports its status there and is piloted from there. Planned as
+`modules/devices`: a declaration per device, an outbound-only tunnel of
+its own behind Access, `device-report` and `device-enrol`, Devices pages
+on the shell, typed tools in a device's room. Needs PR #30 merged and an
+apply, both on the owner's word.
+
 Not built yet, though planned: `yoga-save` ("Check my copy"), the typed
 `workstation.settings` list with its check and its page, an Omarchy-like
 Hyprland configuration, a Neovim configuration, a virtual-machine run of
