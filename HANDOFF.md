@@ -146,6 +146,15 @@ The owner's decisions for the DevOps surface (2026-12-07):
   and OpenTofu only.** An agent on a device is read-only there: it
   holds the OpenRouter key, push access, and read-only tokens, all
   from Proton Pass by one sign-in, scopes declared in the repository.
+- **Third-party consoles are used as they are** (Forgejo, Grafana),
+  whatever they are written in, each behind our access system. **Code
+  we or agents write stays Rust, Lean or Nix**, and our own pages use
+  an established Rust framework's stock component library: no styles
+  or scripts of our own. The owner dislikes the present look of
+  `os.jingzo.org`. A pipeline rule is to refuse authored styles and
+  components. The framework is not chosen: previews of one page in two
+  or three candidates come first. TUIs are not needed now.
+- Later, not now: email and event-driven automation by the agents.
 - Order proposed: clean install on the laptop; Forgejo with two-way
   mirror; the runner on the host; the workstation's profile; devices.
   Each needs an apply on the owner's word. Unmeasured: whether the
