@@ -121,9 +121,35 @@ and says plainly if the drive refuses, shows the kernel's errors and
 each NVMe drive's `smart-log` on any such failure and under Look, and
 gains two choices: 5, a root terminal; 6, an agent on the machine
 (Proton Pass sign-in drawn as a QR code, then OpenCode with the one key
-of the new `stick` profile, `modules/yoga-c940/secrets.nix`). Choice 6
-is untested end to end: it needs the owner's approval and a key with
-credit.
+of the new `stick` profile, `modules/yoga-c940/secrets.nix`). Later the
+same day: `checks.yoga-install` (`_test.nix`) runs the installer in a
+virtual machine and types at it: write refusal, the tmux workspace
+(choices 5 and 6 open one session: agent, watch, terminal, install), and
+a whole inside install; it passes in CI. The owner then booted the
+stick (SHA-256 `104c1d40…43fb5a`), signed in by the QR code, and had
+OpenCode running on the laptop. Not tested: starting the installed
+system from its drive in a virtual machine. The on-device agent
+proposed an imperative install (no encryption, hand-edited
+configuration); the owner was told to install from the `install`
+window instead.
+
+The owner's decisions for the DevOps surface (2026-12-07):
+
+- **Forgejo is git, review, pipelines, tickets and boards**, at
+  `git.jingzo.org`, GitHub the mirror; its built-in issues and projects
+  are the ticketing. Its runner lives on the Hetzner host, so VM tests
+  run on our own server.
+- **Each surface has its own name under `jingzo.org`**, not the root:
+  `git.`, `pipelines.` (runs), and others as they apply (infrastructure
+  plans, devices), linked from `os.jingzo.org`.
+- **Everything in Hetzner and Cloudflare changes through the pipeline
+  and OpenTofu only.** An agent on a device is read-only there: it
+  holds the OpenRouter key, push access, and read-only tokens, all
+  from Proton Pass by one sign-in, scopes declared in the repository.
+- Order proposed: clean install on the laptop; Forgejo with two-way
+  mirror; the runner on the host; the workstation's profile; devices.
+  Each needs an apply on the owner's word. Unmeasured: whether the
+  host has room for Forgejo and a runner that builds images.
 
 Next (the owner, 2026-12-07): every device registers to our domain,
 reports its status there and is piloted from there. Planned as
