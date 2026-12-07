@@ -1,10 +1,10 @@
 # Lenovo Yoga C940-14IIL (Intel Ice Lake, Iris Plus graphics, Intel AX201 Wi-Fi 6 +
-# Bluetooth) as an ephemeral live USB: root filesystem in RAM, the stick is only
-# read from. The internal disk (and its Windows partition) is never touched.
+# Bluetooth): what every image for this laptop shares, its firmware, its user
+# and its console. The live USB (./_live.nix), the installed workstation
+# (./_workstation.nix) and the installer (./_installer.nix) each add their own.
 {
   lib,
   pkgs,
-  modulesPath,
   ...
 }:
 let
@@ -45,12 +45,8 @@ let
   '';
 in
 {
-  imports = [
-    (modulesPath + "/installer/cd-dvd/iso-image.nix")
-  ];
-
   nixpkgs.hostPlatform = "x86_64-linux";
-  networking.hostName = "yoga";
+  networking.hostName = lib.mkDefault "yoga";
   time.timeZone = "UTC";
 
   users.users.user = {
@@ -63,14 +59,6 @@ in
     ];
   };
   security.sudo.wheelNeedsPassword = false;
-
-  isoImage = {
-    edition = "yoga-c940";
-    makeEfiBootable = true;
-    makeUsbBootable = true;
-    appendToMenuLabel = " Yoga C940 (ephemeral)";
-  };
-  image.baseName = lib.mkForce "yoga-c940-ephemeral";
 
   hardware = {
     firmware = [

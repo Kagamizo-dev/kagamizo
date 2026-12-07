@@ -150,6 +150,22 @@ in
             env.PROTON_PASS_KEY_PROVIDER = "fs";
             run = "nix run .#cache-push";
           }
+          # The Yoga's installer (../yoga-c940): built, booted as a stick
+          # under QEMU, then put at a plain address on this domain, so it
+          # is fetched from here and not from GitHub.
+          {
+            name = "Build the Yoga's installer";
+            run = "nix build --out-link installer .#yoga-installer-iso";
+          }
+          {
+            name = "Boot the installer in QEMU (UEFI, as a USB stick)";
+            run = "./modules/yoga-c940/_scripts/boot-iso.sh installer/iso/yoga-installer.iso 600 'Reached target.*Multi-User System'";
+          }
+          {
+            name = "Publish the installer at https://${cfg.host}/images/yoga-installer.iso";
+            env.PROTON_PASS_KEY_PROVIDER = "fs";
+            run = "nix run .#image-publish -- installer/iso/yoga-installer.iso images/yoga-installer.iso";
+          }
           # The performance records (modules/perf): every target rebuilt
           # from scratch on the runner's clock and held to its record.
           {
@@ -192,7 +208,12 @@ in
           # built (an 8 GB host ran out of memory building Open WebUI,
           # 2026-11-04).
           ++ map (n: ".#nixosConfigurations.${n}.config.system.build.toplevel") (
-            lib.filter (n: n == top.hetzner.host.name) (lib.attrNames top.flake.nixosConfigurations)
+            lib.filter (
+              n:
+              # The host, and the Yoga's workstation, which its installer
+              # fetches from here by store path (../yoga-c940).
+              n == top.hetzner.host.name || n == "yoga" || n == "yoga-portable"
+            ) (lib.attrNames top.flake.nixosConfigurations)
           );
         store = "s3://${cfg.bucket}?endpoint=https://${accountId}.r2.cloudflarestorage.com&region=auto&compression=zstd";
         pushRun = pkgs.writeShellApplication {
@@ -236,6 +257,26 @@ in
       in
       {
         packages = {
+          # One file to a plain address on this domain, under images/
+          # (./_publish, Rust): the Yoga's installer goes out this way.
+          image-publish = pkgs.rustPlatform.buildRustPackage {
+            pname = "image-publish";
+            version = "0.1.0";
+            src = ./_publish;
+            cargoLock.lockFile = ./_publish/Cargo.lock;
+            nativeBuildInputs = [ pkgs.makeWrapper ];
+            PUBLISH_ENDPOINT = "https://${accountId}.r2.cloudflarestorage.com";
+            PUBLISH_BUCKET = cfg.bucket;
+            PUBLISH_HOST = cfg.host;
+            PUBLISH_SPEC = "${spec}";
+            postInstall = "wrapProgram $out/bin/image-publish --prefix PATH : ${
+              lib.makeBinPath [
+                config.packages.secretspec
+                config.packages.pass-cli
+              ]
+            }";
+            meta.mainProgram = "image-publish";
+          };
           cache-push = pkgs.writeShellApplication {
             name = "cache-push";
             runtimeInputs = [
