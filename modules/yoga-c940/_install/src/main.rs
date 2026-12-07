@@ -9,6 +9,10 @@
 //!   2  Install inside the laptop      on the laptop's own drive, erasing it
 //!   3  Look                           read only: drives, network, errors
 //!   4  The hardware list              read only: what this laptop is made of
+//!   5  A terminal                     a root shell on this console
+//!   6  An agent on this machine       Proton Pass sign-in by a code the
+//!                                     phone reads, then the harness with
+//!                                     its key from Pass
 //!
 //! A drive is known by how it is attached (on USB, a card, inside the
 //! laptop), as the kernel says, never by what it is called.
@@ -20,12 +24,12 @@
 //! program), the pinned system from our cache, and a restart. Anything
 //! that fails stops there with the reason; nothing is erased before the
 //! word is typed.
-use std::io::{BufRead, Write};
+use std::io::{BufRead, BufReader, Write};
 use std::net::ToSocketAddrs;
 use std::path::Path;
-use std::process::{Command, ExitCode};
+use std::process::{Command, ExitCode, Stdio};
 use std::time::Duration;
-use yoga_install::{chosen, confirmed, drives, externals, faulty, install, internals, raid_mode, stick, Drive, Install, Plan, ERASE};
+use yoga_install::{chosen, confirmed, drives, externals, faulty, install, internals, link, raid_mode, stick, takes_writes, Drive, Install, Plan, ERASE};
 
 fn say(text: &str) {
     println!("\n== {text}");
@@ -93,12 +97,20 @@ fn onto(plan: &Plan, target: &Drive, how: &Install, kept: &str, after: &str, cle
         let _ = Command::new("mdadm").args(["--stop", "--scan"]).status();
         ran("wipefs", &["--all".to_owned(), "--force".to_owned(), target.device.clone()])?;
     }
+    say("the drive is cleared at both ends and asked to confirm it kept the writes");
+    if let Err(why) = takes_writes(Path::new(&target.device)) {
+        health();
+        return Err(format!("{} refused to be written ({why}). Nothing was installed. A drive that reads but will not write has failed and needs replacing; the kernel's and the drive's own account is above", target.device));
+    }
     // The layout writes to one fixed path, pointed here at the drive chosen.
     let _ = std::fs::remove_file(&how.target);
     std::os::unix::fs::symlink(&target.device, &how.target).map_err(|e| format!("{}: {e}", how.target))?;
     say("the drive is laid out");
     println!("You are now asked for the drive's passphrase, twice. You will type it at every power-on, so choose one you will keep.");
-    ran(&how.layout, &[])?;
+    if let Err(why) = ran(&how.layout, &[]) {
+        health();
+        return Err(format!("the layout of {} failed ({why}); the kernel's and the drive's own account is above", target.device));
+    }
     say("the system is installed from our cache");
     let command = install(plan, &how.system);
     ran(&command[0], &command[1..])?;
@@ -165,6 +177,56 @@ fn show(title: &str, program: &str, args: &[&str]) {
     }
 }
 
+/// What the kernel last complained of, and each NVMe drive's own account
+/// of its health (critical_warning other than 0, or media errors, mean
+/// the drive is failing).
+fn health() {
+    show("the kernel's last errors", "dmesg", &["--level=err,crit,alert,emerg", "--ctime", "--nopager"]);
+    let (all, _) = here();
+    for d in all.iter().filter(|d| d.device.starts_with("/dev/nvme")) {
+        show(&format!("{} ({}, {} GB), its own health record", d.device, d.model, d.gigabytes), "nvme", &["smart-log", &d.device]);
+    }
+}
+
+/// A root shell on this console; leaving it returns to the choices.
+fn terminal() -> Result<(), String> {
+    say("a terminal (type exit to come back to the choices)");
+    let _ = Command::new("bash").arg("--login").status();
+    Ok(())
+}
+
+/// Signs this stick in to Proton Pass if it is not, drawing the sign-in
+/// link as a code the phone reads, so nothing is typed.
+fn signed_in() -> Result<(), String> {
+    let quiet = |c: &mut Command| c.stdout(Stdio::null()).stderr(Stdio::null()).status().is_ok_and(|s| s.success());
+    if quiet(Command::new("pass-cli").arg("info")) {
+        return Ok(());
+    }
+    say("Proton Pass: point the phone's camera at the code and approve");
+    let mut login = Command::new("pass-cli").arg("login").stdout(Stdio::piped()).spawn().map_err(|e| format!("pass-cli: {e}"))?;
+    if let Some(out) = login.stdout.take() {
+        for printed in BufReader::new(out).lines().map_while(Result::ok) {
+            println!("{printed}");
+            if let Some(address) = link(&printed) {
+                let _ = Command::new("qrencode").args(["--type", "UTF8", "--margin", "2", address]).status();
+            }
+        }
+    }
+    match login.wait() {
+        Ok(status) if status.success() => Ok(()),
+        Ok(status) => Err(format!("the Proton Pass sign-in ended with {status}")),
+        Err(e) => Err(format!("pass-cli: {e}")),
+    }
+}
+
+/// The agent, here on the laptop, with this machine in its hands.
+fn agent(plan: &Plan) -> Result<(), String> {
+    network(plan);
+    signed_in()?;
+    say("the agent (leave it to come back to the choices)");
+    ran(&plan.agent[0], &plan.agent[1..])
+}
+
 fn look() -> Result<(), String> {
     say("what this machine has (nothing is changed)");
     let (all, stick) = here();
@@ -175,7 +237,7 @@ fn look() -> Result<(), String> {
     show("partitions (BitLocker under FSTYPE means locked: it needs its 48-digit recovery key)", "lsblk", &["-o", "NAME,TRAN,SIZE,TYPE,FSTYPE,LABEL"]);
     show("network devices", "nmcli", &["device", "status"]);
     show("radios (blocked: yes means switched off)", "rfkill", &["list"]);
-    show("the kernel's last errors", "dmesg", &["--level=err,crit,alert,emerg", "--ctime", "--nopager"]);
+    health();
     Ok(())
 }
 
@@ -195,14 +257,18 @@ fn run() -> Result<(), String> {
         println!("  2  Install inside the laptop (erases the internal drive you pick)");
         println!("  3  Look: drives, network, errors (changes nothing)");
         println!("  4  This laptop's hardware list (changes nothing)");
-        print!("Which? 1 to 4, then Enter: ");
-        let outcome = match chosen(&line(), 4) {
+        println!("  5  A terminal");
+        println!("  6  An agent on this machine (Proton Pass sign-in, then the harness)");
+        print!("Which? 1 to 6, then Enter: ");
+        let outcome = match chosen(&line(), 6) {
             Some(0) => outside(&plan),
             Some(1) => inside(&plan),
             Some(2) => look(),
             Some(3) => hardware(),
+            Some(4) => terminal(),
+            Some(5) => agent(&plan),
             _ => {
-                println!("That is not 1, 2, 3 or 4.");
+                println!("That is not a number from 1 to 6.");
                 continue;
             }
         };

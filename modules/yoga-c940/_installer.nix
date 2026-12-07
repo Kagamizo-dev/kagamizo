@@ -7,12 +7,17 @@
 # not touched), install inside the laptop, or look at the drives. Either
 # install waits for the network (opening the Wi-Fi chooser), asks for the
 # word ERASE for that drive, lays it out (asking for its passphrase),
-# installs, and restarts. The second console is a signed-in terminal.
+# installs, and restarts. It also offers a terminal, and an agent on the
+# machine itself (Proton Pass sign-in by a code, then the harness). The
+# second console is a signed-in terminal too.
 {
   plan, # the installer's plan, as a file (yoga-c940.nix)
   install, # yoga-install
   layout, # disko's script for the workstation's declared drive
   portableLayout, # and for the drive that travels
+  opencodeConfig, # ../openrouter/opencode.nix
+  secretspec,
+  pass-cli,
 }:
 {
   lib,
@@ -33,17 +38,35 @@
   boot.supportedFilesystems.zfs = lib.mkForce false;
   isoImage.edition = lib.mkForce "yoga-inst";
   image.baseName = lib.mkForce "yoga-installer";
-  environment.etc = {
-    "yoga-install.json".source = plan;
-    "yoga-layout".source = layout;
-    "yoga-portable-layout".source = portableLayout;
+  # The agent's harness and its way to its key, and the tools a terminal
+  # on a machine that will not install wants: the drives' own health
+  # records, and the partition tools.
+  environment = {
+    etc = {
+      "yoga-install.json".source = plan;
+      "yoga-layout".source = layout;
+      "yoga-portable-layout".source = portableLayout;
+    };
+    variables = {
+      OPENCODE_CONFIG = "${opencodeConfig}";
+      PROTON_PASS_KEY_PROVIDER = "fs";
+    };
+    systemPackages = [
+      install
+      config.system.build.nixos-install
+      pkgs.cryptsetup
+      pkgs.opencode
+      secretspec
+      pass-cli
+      pkgs.nvme-cli
+      pkgs.smartmontools
+      pkgs.gptfdisk
+      pkgs.mdadm
+      pkgs.pciutils
+      pkgs.usbutils
+      pkgs.ripgrep
+    ];
   };
-
-  environment.systemPackages = [
-    install
-    config.system.build.nixos-install
-    pkgs.cryptsetup
-  ];
 
   systemd.services.yoga-install = {
     description = "Install the Kagamizo workstation on this laptop";
@@ -65,7 +88,18 @@
       pkgs.nvme-cli
       pkgs.kmod
       pkgs.mdadm
+      pkgs.bashInteractive
+      pkgs.qrencode
+      pkgs.opencode
+      secretspec
+      pass-cli
+      "/run/current-system/sw"
     ];
+    environment = {
+      HOME = "/root";
+      OPENCODE_CONFIG = "${opencodeConfig}";
+      PROTON_PASS_KEY_PROVIDER = "fs";
+    };
     serviceConfig = {
       Type = "idle";
       ExecStart = lib.getExe install;

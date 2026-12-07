@@ -111,6 +111,20 @@ mode, says so and names the firmware setting (AHCI) before going on.
 Untested on the laptop: whether the firmware starts from the drive in
 RST mode.
 
+The owner's third run (2026-12-07, after PR #30 merged as `95ec16d`):
+the inside install stopped at the layout: `sgdisk --clear` on the
+512 GB drive "reported an error when writing the partition table"
+(disko exit 4). Cause not yet known; a drive that has failed into
+read-only would explain it and Windows' recovery mode. The stick now
+clears and write-tests both ends of the chosen drive before the layout
+and says plainly if the drive refuses, shows the kernel's errors and
+each NVMe drive's `smart-log` on any such failure and under Look, and
+gains two choices: 5, a root terminal; 6, an agent on the machine
+(Proton Pass sign-in drawn as a QR code, then OpenCode with the one key
+of the new `stick` profile, `modules/yoga-c940/secrets.nix`). Choice 6
+is untested end to end: it needs the owner's approval and a key with
+credit.
+
 Next (the owner, 2026-12-07): every device registers to our domain,
 reports its status there and is piloted from there. Planned as
 `modules/devices`: a declaration per device, an outbound-only tunnel of

@@ -8,7 +8,7 @@
 #       own encrypted drive (./_workstation.nix): terminal, editor, browser,
 #       Proton, the agent harness. It follows the repository from our cache.
 #   nixosConfigurations.yoga-installer   a small stick that installs it
-#       (./_installer.nix, ./_install): it erases the internal drive, asks
+#       (./_installer.nix, ./_install; ./secrets.nix is its agent's key): it erases the internal drive, asks
 #       for the drive's passphrase, and installs `yoga` from the cache.
 #       nix build .#yoga-installer-iso
 {
@@ -106,6 +106,8 @@ in
           import ./_installer.nix {
             plan = config.packages.yoga-install.YOGA_INSTALL;
             install = config.packages.yoga-install;
+            opencodeConfig = config.packages.opencode-config;
+            inherit (config.packages) secretspec pass-cli;
             layout = workstation.system.build.diskoScript;
             portableLayout = portable.system.build.diskoScript;
           }
@@ -116,7 +118,7 @@ in
   };
 
   perSystem =
-    { pkgs, ... }:
+    { pkgs, config, ... }:
     let
       # What this laptop's parts ask the kernel's firmware loader for, each
       # verified present in the image on 2026-12-06: Wi-Fi (Intel AX201),
@@ -225,6 +227,20 @@ in
               substituter = "https://${top.cache.host}";
               key = top.cache.publicKey;
               inherit (top.cache) host;
+              # The agent on the stick: the harness holding one key, the
+              # stick's own profile (./secrets.nix), read from Proton Pass.
+              agent = [
+                "secretspec"
+                "run"
+                "--file"
+                "${config.packages.secretspec-toml}"
+                "--profile"
+                "stick"
+                "--reason"
+                "the agent on the installer stick"
+                "--"
+                "opencode"
+              ];
             }
           );
           meta.mainProgram = "yoga-install";

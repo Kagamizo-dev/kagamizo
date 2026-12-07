@@ -20,6 +20,9 @@ pub struct Plan {
     pub key: String,
     /// The cache's host, to see whether the network is up.
     pub host: String,
+    /// The agent on this machine, as a whole command: the harness, started
+    /// holding the one key it needs, read from Proton Pass.
+    pub agent: Vec<String>,
 }
 
 /// One install: where its layout writes, the layout, the system.
@@ -183,6 +186,33 @@ pub fn internals(all: &[Drive], faulty: &std::collections::BTreeSet<String>) -> 
             (d.clone(), fit)
         })
         .collect()
+}
+
+/// How much of each end of a drive is cleared and tested: the partition
+/// tables, old and new, live there.
+pub const ENDS: u64 = 1 << 20;
+
+/// Clears both ends of a drive and has the drive confirm it kept the
+/// writes. A drive that has failed into read-only, or cannot write where
+/// the partition table goes, fails here, with the kernel's own reason,
+/// before any layout is tried. It also removes every old partition table.
+pub fn takes_writes(device: &Path) -> std::io::Result<()> {
+    use std::io::{Seek, SeekFrom, Write};
+    let mut drive = std::fs::OpenOptions::new().write(true).open(device)?;
+    let size = drive.seek(SeekFrom::End(0))?;
+    let span = ENDS.min(size);
+    let blank = vec![0u8; span as usize];
+    drive.seek(SeekFrom::Start(0))?;
+    drive.write_all(&blank)?;
+    drive.seek(SeekFrom::Start(size - span))?;
+    drive.write_all(&blank)?;
+    drive.sync_all()
+}
+
+/// The first address in what a program printed, if there is one: the
+/// sign-in link, to be drawn as a code a phone can read.
+pub fn link(printed: &str) -> Option<&str> {
+    printed.split_whitespace().find(|w| w.starts_with("https://"))
 }
 
 /// Whether the storage controller is in Intel's RAID (RST) mode, from the
@@ -366,6 +396,31 @@ mod tests {
     }
 
     #[test]
+    fn both_ends_of_a_drive_are_cleared_and_the_middle_is_left() {
+        let at = std::env::temp_dir().join(format!("yoga-drive-{}", std::process::id()));
+        std::fs::write(&at, vec![7u8; 3 * ENDS as usize]).unwrap();
+        takes_writes(&at).unwrap();
+        let now = std::fs::read(&at).unwrap();
+        let end = ENDS as usize;
+        assert!(now[..end].iter().all(|b| *b == 0));
+        assert!(now[end..2 * end].iter().all(|b| *b == 7));
+        assert!(now[2 * end..].iter().all(|b| *b == 0));
+        std::fs::remove_file(&at).unwrap();
+    }
+
+    #[test]
+    fn a_drive_that_refuses_writes_is_said_before_any_layout() {
+        let at = std::env::temp_dir().join(format!("yoga-none-{}", std::process::id()));
+        assert!(takes_writes(&at.join("absent")).is_err());
+    }
+
+    #[test]
+    fn the_sign_in_link_is_found_in_what_was_printed() {
+        assert_eq!(link("Please open the following URL:\n\nhttps://account.proton.me/x?y=1\n\nWaiting"), Some("https://account.proton.me/x?y=1"));
+        assert_eq!(link("Waiting for authentication"), None);
+    }
+
+    #[test]
     fn a_choice_is_a_number_on_the_list() {
         assert_eq!((chosen("1", 3), chosen(" 3\n", 3)), (Some(0), Some(2)));
         for no in ["0", "4", "", "one", "-1", "1.5"] {
@@ -376,7 +431,7 @@ mod tests {
     #[test]
     fn the_install_is_the_pinned_system_from_our_cache() {
         let one = |system: &str| Install { target: "/dev/t".into(), layout: "/l".into(), system: system.into() };
-        let plan = Plan { inside: one("/nix/store/abc-nixos-system-yoga"), portable: one("/nix/store/def-nixos-system-yoga"), substituter: "https://cache.example".into(), key: "cache.example:KEY=".into(), host: "cache.example".into() };
+        let plan = Plan { inside: one("/nix/store/abc-nixos-system-yoga"), portable: one("/nix/store/def-nixos-system-yoga"), substituter: "https://cache.example".into(), key: "cache.example:KEY=".into(), host: "cache.example".into(), agent: vec![] };
         assert_eq!(install(&plan, &plan.portable.system)[2], "/nix/store/def-nixos-system-yoga");
         let c = install(&plan, &plan.inside.system);
         assert_eq!(c[..5], ["nixos-install", "--system", "/nix/store/abc-nixos-system-yoga", "--root", "/mnt"]);
