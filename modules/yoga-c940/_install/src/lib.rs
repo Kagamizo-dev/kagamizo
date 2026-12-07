@@ -209,6 +209,41 @@ pub fn takes_writes(device: &Path) -> std::io::Result<()> {
     drive.sync_all()
 }
 
+/// The name of the one tmux session the stick keeps.
+pub const SESSION: &str = "yoga";
+
+/// The workspace, as the tmux commands that make it, in order: four
+/// windows in one session. With an agent, the first window is the agent
+/// and is the one shown; without, the terminal is.
+///
+///   agent     the harness, holding its key (only with an agent)
+///   watch     two panes: the kernel's messages as they come, and the
+///             drives, redrawn every five seconds
+///   terminal  a root shell, to probe and to check what the agent says
+///   install   this installer's own choices
+pub fn workspace(agent: Option<&[String]>) -> Vec<Vec<String>> {
+    let words = |w: &[&str]| w.iter().map(|s| (*s).to_owned()).collect::<Vec<String>>();
+    let mut made = Vec::new();
+    let first = match agent {
+        Some(command) => {
+            let mut new = words(&["new-session", "-d", "-s", SESSION, "-n", "agent"]);
+            new.extend(command.iter().cloned());
+            made.push(new);
+            made.push(words(&["new-window", "-t", SESSION, "-n", "watch", "dmesg", "--follow", "--ctime"]));
+            "agent"
+        }
+        None => {
+            made.push(words(&["new-session", "-d", "-s", SESSION, "-n", "watch", "dmesg", "--follow", "--ctime"]));
+            "terminal"
+        }
+    };
+    made.push(words(&["split-window", "-h", "-t", &format!("{SESSION}:watch"), "watch", "--interval", "5", "lsblk", "-o", "NAME,TRAN,SIZE,TYPE,FSTYPE,MOUNTPOINTS"]));
+    made.push(words(&["new-window", "-t", SESSION, "-n", "terminal"]));
+    made.push(words(&["new-window", "-t", SESSION, "-n", "install", "yoga-install"]));
+    made.push(words(&["select-window", "-t", &format!("{SESSION}:{first}")]));
+    made
+}
+
 /// The first address in what a program printed, if there is one: the
 /// sign-in link, to be drawn as a code a phone can read.
 pub fn link(printed: &str) -> Option<&str> {
@@ -412,6 +447,24 @@ mod tests {
     fn a_drive_that_refuses_writes_is_said_before_any_layout() {
         let at = std::env::temp_dir().join(format!("yoga-none-{}", std::process::id()));
         assert!(takes_writes(&at.join("absent")).is_err());
+    }
+
+    #[test]
+    fn the_workspace_is_four_windows_with_the_agent_shown() {
+        let agent = vec!["secretspec".to_owned(), "run".to_owned(), "--".to_owned(), "opencode".to_owned()];
+        let made = workspace(Some(&agent));
+        let windows: Vec<&str> = made.iter().filter(|c| c[0] == "new-session" || c[0] == "new-window").map(|c| c[c.iter().position(|w| w == "-n").unwrap() + 1].as_str()).collect();
+        assert_eq!(windows, ["agent", "watch", "terminal", "install"]);
+        assert!(made[0].ends_with(&agent));
+        assert_eq!(made.iter().filter(|c| c[0] == "split-window").count(), 1);
+        assert_eq!(made.last().unwrap()[2], "yoga:agent");
+    }
+
+    #[test]
+    fn without_an_agent_the_workspace_opens_on_the_terminal() {
+        let made = workspace(None);
+        assert!(made.iter().all(|c| !c.contains(&"agent".to_owned())));
+        assert_eq!(made.last().unwrap()[2], "yoga:terminal");
     }
 
     #[test]

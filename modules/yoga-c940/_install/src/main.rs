@@ -9,10 +9,13 @@
 //!   2  Install inside the laptop      on the laptop's own drive, erasing it
 //!   3  Look                           read only: drives, network, errors
 //!   4  The hardware list              read only: what this laptop is made of
-//!   5  A terminal                     a root shell on this console
-//!   6  An agent on this machine       Proton Pass sign-in by a code the
+//!   5  A workspace                    tmux: a root terminal, a watch of
+//!                                     the kernel and the drives, and
+//!                                     these choices, each in a window
+//!   6  The workspace with an agent    Proton Pass sign-in by a code the
 //!                                     phone reads, then the harness with
-//!                                     its key from Pass
+//!                                     its key from Pass as the first
+//!                                     window
 //!
 //! A drive is known by how it is attached (on USB, a card, inside the
 //! laptop), as the kernel says, never by what it is called.
@@ -29,7 +32,7 @@ use std::net::ToSocketAddrs;
 use std::path::Path;
 use std::process::{Command, ExitCode, Stdio};
 use std::time::Duration;
-use yoga_install::{chosen, confirmed, drives, externals, faulty, install, internals, link, raid_mode, stick, takes_writes, Drive, Install, Plan, ERASE};
+use yoga_install::{chosen, confirmed, drives, externals, faulty, install, internals, link, raid_mode, stick, takes_writes, workspace, Drive, Install, Plan, ERASE, SESSION};
 
 fn say(text: &str) {
     println!("\n== {text}");
@@ -188,11 +191,30 @@ fn health() {
     }
 }
 
-/// A root shell on this console; leaving it returns to the choices.
+/// Opens the tmux workspace on this console, making it if it is not
+/// there. Leaving it (Ctrl-a d) returns to the choices; it keeps running.
+fn open(agent: Option<&[String]>) -> Result<(), String> {
+    let tmux = |args: &[String]| Command::new("tmux").args(args).status().is_ok_and(|s| s.success());
+    let exists = Command::new("tmux").args(["has-session", "-t", SESSION]).stderr(Stdio::null()).status().is_ok_and(|s| s.success());
+    if exists && agent.is_some() {
+        // A workspace made without the agent gains it as a window.
+        let mut add = vec!["new-window".to_owned(), "-t".to_owned(), SESSION.to_owned(), "-n".to_owned(), "agent".to_owned()];
+        add.extend(agent.unwrap_or_default().iter().cloned());
+        let _ = tmux(&add);
+    } else if !exists {
+        for command in workspace(agent) {
+            if !tmux(&command) {
+                return Err(format!("tmux {} failed", command.join(" ")));
+            }
+        }
+    }
+    ran("tmux", &["attach-session".to_owned(), "-t".to_owned(), SESSION.to_owned()])
+}
+
+/// The workspace without the agent: a terminal, the watch, the choices.
 fn terminal() -> Result<(), String> {
-    say("a terminal (type exit to come back to the choices)");
-    let _ = Command::new("bash").arg("--login").status();
-    Ok(())
+    say("the workspace (Ctrl-a d comes back to the choices; Shift-Left and Shift-Right change window)");
+    open(None)
 }
 
 /// Signs this stick in to Proton Pass if it is not, drawing the sign-in
@@ -219,12 +241,13 @@ fn signed_in() -> Result<(), String> {
     }
 }
 
-/// The agent, here on the laptop, with this machine in its hands.
+/// The agent, here on the laptop, with this machine in its hands, in
+/// the first window of the workspace.
 fn agent(plan: &Plan) -> Result<(), String> {
     network(plan);
     signed_in()?;
-    say("the agent (leave it to come back to the choices)");
-    ran(&plan.agent[0], &plan.agent[1..])
+    say("the workspace, with the agent (Ctrl-a d comes back to the choices)");
+    open(Some(&plan.agent))
 }
 
 fn look() -> Result<(), String> {
@@ -257,8 +280,8 @@ fn run() -> Result<(), String> {
         println!("  2  Install inside the laptop (erases the internal drive you pick)");
         println!("  3  Look: drives, network, errors (changes nothing)");
         println!("  4  This laptop's hardware list (changes nothing)");
-        println!("  5  A terminal");
-        println!("  6  An agent on this machine (Proton Pass sign-in, then the harness)");
+        println!("  5  A workspace: terminal, watch and these choices, in tmux");
+        println!("  6  The workspace with an agent (Proton Pass sign-in, then the harness)");
         print!("Which? 1 to 6, then Enter: ");
         let outcome = match chosen(&line(), 6) {
             Some(0) => outside(&plan),

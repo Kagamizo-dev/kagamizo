@@ -112,6 +112,7 @@ in
             portableLayout = portable.system.build.diskoScript;
           }
         ))
+        self.nixosModules.tmux
       ];
     };
 

@@ -89,6 +89,8 @@
       pkgs.kmod
       pkgs.mdadm
       pkgs.bashInteractive
+      pkgs.tmux
+      pkgs.procps
       pkgs.qrencode
       pkgs.opencode
       secretspec
