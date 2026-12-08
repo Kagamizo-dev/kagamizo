@@ -155,6 +155,19 @@ The owner's decisions for the DevOps surface (2026-12-07):
   components. The framework is not chosen: previews of one page in two
   or three candidates come first. TUIs are not needed now.
 - Later, not now: email and event-driven automation by the agents.
+- The owner agreed the plan (2026-12-08) and added a name for email
+  automation (proposed `mail.jingzo.org`; not confirmed). Their chief
+  annoyance is transitive tokens and stored sessions: the typed token
+  rule of 2026-11-15 goes with the workstation's profile.
+- The laptop: the owner says the on-device agent is doing the install.
+  If that is its own imperative configuration, the laptop will not
+  follow the repository until the declared install is run.
+- Host capacity, read from Hetzner's API on 2026-12-08: `jingzo-host`
+  is cx33 (4 cores, 8 GB memory, 80 GB disk) with a 250 GB volume; a
+  week of processor load averages 41 of 400 percent, peak 275. Memory
+  and disk use are not in that API. Forgejo and Grafana fit; a runner
+  that builds images and runs 4 GB virtual machines beside everything
+  else on 8 GB is doubtful and is to be measured on the host first.
 - Order proposed: clean install on the laptop; Forgejo with two-way
   mirror; the runner on the host; the workstation's profile; devices.
   Each needs an apply on the owner's word. Unmeasured: whether the
