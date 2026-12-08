@@ -168,6 +168,16 @@ The owner's decisions for the DevOps surface (2026-12-07):
   and disk use are not in that API. Forgejo and Grafana fit; a runner
   that builds images and runs 4 GB virtual machines beside everything
   else on 8 GB is doubtful and is to be measured on the host first.
+- **No Kubernetes now** (the owner, 2026-12-08): services stay NixOS
+  declarations on Hetzner servers provisioned by OpenTofu; k3s (never
+  minikube) only when there are three or more servers, its manifests
+  generated from the same declarations.
+- **One pipeline per infrastructure process** (Cloudflare, Hetzner,
+  and so on), each showing its plan and apply. To add: an inventory
+  check that lists anything in the Cloudflare account that OpenTofu's
+  state does not hold. The email-automation name fits the existing
+  gap "agents cannot email the owner": a mail-only subdomain whose MX
+  Cloudflare holds.
 - Order proposed: clean install on the laptop; Forgejo with two-way
   mirror; the runner on the host; the workstation's profile; devices.
   Each needs an apply on the owner's word. Unmeasured: whether the
