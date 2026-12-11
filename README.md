@@ -15,8 +15,8 @@ vaults, the GitHub organization and every account they run on. Stable
 Shared building blocks are modules too (`tmux`, `tools`, `desktop`, `welcome`,
 `setup`), each exporting a `nixosModules.<name>`. A device module assembles the
 ones it wants and adds its own hardware settings (firmware, kernel params). To
-add a device: copy `modules/yoga-c940`, and add a pipeline like
-`.github/workflows/yoga-c940.yml`.
+add a device: copy `modules/yoga-c940`, and add its image to the cache
+workflow's targets (`modules/cache`).
 
 ## Layout
 

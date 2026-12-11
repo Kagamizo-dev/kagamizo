@@ -46,6 +46,14 @@ let
     "98bd2d2890bd9e475bcd9f03cf8b58c34cfe53af"
   ];
 
+  # Single commits already on the trunk that break the convention and
+  # cannot be reworded without rewriting history the host follows. Each is
+  # dated and owned; nothing is added here to pass a commit not yet merged.
+  exempt = [
+    # 2026-12-07, the squash of pull request 30: a 268-character body line.
+    "95ec16d8cfd685f070a5acce281764566684d8a4"
+  ];
+
   # A revert's subject is the reverted commit's header, so it is exempt from
   # the capital letter. Brackets instead of backslashes survive awk -v.
   header = lib.concatStrings [
@@ -110,10 +118,12 @@ in
               status=0
               # Only commits after the baselines; skip one when it is not in this history.
               exclude=()
+              exempt=" ${lib.concatStringsSep " " exempt} "
               for b in ${lib.concatStringsSep " " baselines}; do
                 if git cat-file -e "$b^{commit}" 2>/dev/null; then exclude+=("^$b"); fi
               done
               for sha in $(git rev-list --no-merges "$1" "''${exclude[@]}"); do
+                case "$exempt" in *" $sha "*) continue ;; esac
                 out=$(git log -1 --format=%B "$sha" | problems)
                 if [ -n "$out" ]; then
                   printf '%s %s\n%s\n\n' "$(git rev-parse --short "$sha")" "$(git log -1 --format=%s "$sha")" "$(awk '{ print "  - " $0 }' <<<"$out")"

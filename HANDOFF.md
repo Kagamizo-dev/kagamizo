@@ -178,6 +178,25 @@ The owner's decisions for the DevOps surface (2026-12-07):
   state does not hold. The email-automation name fits the existing
   gap "agents cannot email the owner": a mail-only subdomain whose MX
   Cloudflare holds.
+- **The inventory of 2026-12-08 and what the owner approved
+  (2026-12-11):** `main` was 349 commits behind the real trunk
+  (`ccr-a3dc11d9-lh43d5`, pull request 2), so scheduled workflows
+  never ran; merge 2 so `main` is the trunk, then the host follows
+  `main`. Six stale issues closed (twin, builders, matrix-bots,
+  project-board). `build-image` and `yoga-c940` workflows removed (the
+  cache workflow does their work). Pull request 2 was blocked by the
+  squash of 30, whose body has a 268-character line: `commit-lint` now
+  has a dated list of exempt single commits. Not done: deleting the
+  merged branches `ccr-24e26c2e-xr1qn3` and `ccr-e29dd1ae-s76oa4` (a
+  session cannot delete branches); the typed plan
+  (`modules/plan/items.nix`, last gathered 2026-11-07) rewritten to
+  this week's decisions as the one board, the teams' backlog and its
+  Markdown briefs folded in; the five hand-written workflows (infra,
+  github-bootstrap, host-install, host-console, host-rescue) declared
+  in the generator; the audit of all 66 modules, keep or remove.
+- **A public portfolio** on our own domain (the owner, 2026-12-11): a
+  better resume, selected work; and one consistent, academic house
+  style (type, spacing) for every page of ours, no ad hoc UI.
 - Order proposed: clean install on the laptop; Forgejo with two-way
   mirror; the runner on the host; the workstation's profile; devices.
   Each needs an apply on the owner's word. Unmeasured: whether the
