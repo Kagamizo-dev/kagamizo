@@ -826,11 +826,5 @@
     "owner": "upkeep",
     "replacedBy": "a Rust crate",
     "until": "2027-01-31"
-  },
-  "modules/yoga-c940/_scripts/publish-release.sh": {
-    "language": "sh",
-    "owner": "upkeep",
-    "replacedBy": "a Rust crate",
-    "until": "2027-01-31"
   }
 }

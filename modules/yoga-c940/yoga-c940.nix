@@ -8,7 +8,7 @@
 #       own encrypted drive (./_workstation.nix): terminal, editor, browser,
 #       Proton, the agent harness. It follows the repository from our cache.
 #   nixosConfigurations.yoga-installer   a small stick that installs it
-#       (./_installer.nix, ./_install): it erases the internal drive, asks
+#       (./_installer.nix, ./_install; ./secrets.nix is its agent's key): it erases the internal drive, asks
 #       for the drive's passphrase, and installs `yoga` from the cache.
 #       nix build .#yoga-installer-iso
 {
@@ -45,6 +45,17 @@ let
         tools
         tmux
       ]);
+    };
+  # The installer stick's own part (./_stick.nix), for the ISO and the test.
+  stick =
+    config:
+    import ./_stick.nix {
+      plan = config.packages.yoga-install.YOGA_INSTALL;
+      install = config.packages.yoga-install;
+      opencodeConfig = config.packages.opencode-config;
+      inherit (config.packages) secretspec pass-cli;
+      layout = workstation.system.build.diskoScript;
+      portableLayout = portable.system.build.diskoScript;
     };
 in
 {
@@ -103,20 +114,16 @@ in
         ./_nixos.nix
         (withSystem "x86_64-linux" (
           { config, ... }:
-          import ./_installer.nix {
-            plan = config.packages.yoga-install.YOGA_INSTALL;
-            install = config.packages.yoga-install;
-            layout = workstation.system.build.diskoScript;
-            portableLayout = portable.system.build.diskoScript;
-          }
+          import ./_installer.nix (stick config)
         ))
+        self.nixosModules.tmux
       ];
     };
 
   };
 
   perSystem =
-    { pkgs, ... }:
+    { pkgs, config, ... }:
     let
       # What this laptop's parts ask the kernel's firmware loader for, each
       # verified present in the image on 2026-12-06: Wi-Fi (Intel AX201),
@@ -166,6 +173,15 @@ in
       # The installer and both installs of the workstation carry what the
       # laptop's parts need. A virtual machine has no Wi-Fi card, so the
       # boot test cannot see this; this check can.
+      # The whole inside install, on a virtual machine (./_test.nix).
+      checks.yoga-install = pkgs.testers.runNixOSTest (
+        import ./_test.nix {
+          stick = stick config;
+          system = workstation.system.build.toplevel;
+          inherit (top.cache) host;
+        }
+      );
+
       checks.yoga-hardware = pkgs.linkFarm "yoga-hardware" [
         {
           name = "yoga-installer";
@@ -225,6 +241,20 @@ in
               substituter = "https://${top.cache.host}";
               key = top.cache.publicKey;
               inherit (top.cache) host;
+              # The agent on the stick: the harness holding one key, the
+              # stick's own profile (./secrets.nix), read from Proton Pass.
+              agent = [
+                "secretspec"
+                "run"
+                "--file"
+                "${config.packages.secretspec-toml}"
+                "--profile"
+                "stick"
+                "--reason"
+                "the agent on the installer stick"
+                "--"
+                "opencode"
+              ];
             }
           );
           meta.mainProgram = "yoga-install";

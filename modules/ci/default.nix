@@ -15,8 +15,10 @@
 # every declared workflow's `needs` names declared jobs and has no cycle,
 # and that no job a pull request can start holds a write permission.
 #
-# Migrated so far: checks, spec-drift. build-image, infra, yoga-c940 and
-# github-bootstrap still live as hand-written YAML (HANDOFF.md).
+# Migrated so far: checks, spec-drift, cache, change-class. infra,
+# github-bootstrap and the three host-* workflows still live as
+# hand-written YAML (HANDOFF.md). build-image and yoga-c940 were removed
+# on 2026-12-11: the cache workflow builds and publishes what they did.
 {
   lib,
   config,

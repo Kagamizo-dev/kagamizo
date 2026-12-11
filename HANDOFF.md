@@ -111,6 +111,97 @@ mode, says so and names the firmware setting (AHCI) before going on.
 Untested on the laptop: whether the firmware starts from the drive in
 RST mode.
 
+The owner's third run (2026-12-07, after PR #30 merged as `95ec16d`):
+the inside install stopped at the layout: `sgdisk --clear` on the
+512 GB drive "reported an error when writing the partition table"
+(disko exit 4). Cause not yet known; a drive that has failed into
+read-only would explain it and Windows' recovery mode. The stick now
+clears and write-tests both ends of the chosen drive before the layout
+and says plainly if the drive refuses, shows the kernel's errors and
+each NVMe drive's `smart-log` on any such failure and under Look, and
+gains two choices: 5, a root terminal; 6, an agent on the machine
+(Proton Pass sign-in drawn as a QR code, then OpenCode with the one key
+of the new `stick` profile, `modules/yoga-c940/secrets.nix`). Later the
+same day: `checks.yoga-install` (`_test.nix`) runs the installer in a
+virtual machine and types at it: write refusal, the tmux workspace
+(choices 5 and 6 open one session: agent, watch, terminal, install), and
+a whole inside install; it passes in CI. The owner then booted the
+stick (SHA-256 `104c1d40…43fb5a`), signed in by the QR code, and had
+OpenCode running on the laptop. Not tested: starting the installed
+system from its drive in a virtual machine. The on-device agent
+proposed an imperative install (no encryption, hand-edited
+configuration); the owner was told to install from the `install`
+window instead.
+
+The owner's decisions for the DevOps surface (2026-12-07):
+
+- **Forgejo is git, review, pipelines, tickets and boards**, at
+  `git.jingzo.org`, GitHub the mirror; its built-in issues and projects
+  are the ticketing. Its runner lives on the Hetzner host, so VM tests
+  run on our own server.
+- **Each surface has its own name under `jingzo.org`**, not the root:
+  `git.`, `pipelines.` (runs), and others as they apply (infrastructure
+  plans, devices), linked from `os.jingzo.org`.
+- **Everything in Hetzner and Cloudflare changes through the pipeline
+  and OpenTofu only.** An agent on a device is read-only there: it
+  holds the OpenRouter key, push access, and read-only tokens, all
+  from Proton Pass by one sign-in, scopes declared in the repository.
+- **Third-party consoles are used as they are** (Forgejo, Grafana),
+  whatever they are written in, each behind our access system. **Code
+  we or agents write stays Rust, Lean or Nix**, and our own pages use
+  an established Rust framework's stock component library: no styles
+  or scripts of our own. The owner dislikes the present look of
+  `os.jingzo.org`. A pipeline rule is to refuse authored styles and
+  components. The framework is not chosen: previews of one page in two
+  or three candidates come first. TUIs are not needed now.
+- Later, not now: email and event-driven automation by the agents.
+- The owner agreed the plan (2026-12-08) and added a name for email
+  automation (proposed `mail.jingzo.org`; not confirmed). Their chief
+  annoyance is transitive tokens and stored sessions: the typed token
+  rule of 2026-11-15 goes with the workstation's profile.
+- The laptop: the owner says the on-device agent is doing the install.
+  If that is its own imperative configuration, the laptop will not
+  follow the repository until the declared install is run.
+- Host capacity, read from Hetzner's API on 2026-12-08: `jingzo-host`
+  is cx33 (4 cores, 8 GB memory, 80 GB disk) with a 250 GB volume; a
+  week of processor load averages 41 of 400 percent, peak 275. Memory
+  and disk use are not in that API. Forgejo and Grafana fit; a runner
+  that builds images and runs 4 GB virtual machines beside everything
+  else on 8 GB is doubtful and is to be measured on the host first.
+- **No Kubernetes now** (the owner, 2026-12-08): services stay NixOS
+  declarations on Hetzner servers provisioned by OpenTofu; k3s (never
+  minikube) only when there are three or more servers, its manifests
+  generated from the same declarations.
+- **One pipeline per infrastructure process** (Cloudflare, Hetzner,
+  and so on), each showing its plan and apply. To add: an inventory
+  check that lists anything in the Cloudflare account that OpenTofu's
+  state does not hold. The email-automation name fits the existing
+  gap "agents cannot email the owner": a mail-only subdomain whose MX
+  Cloudflare holds.
+- **The inventory of 2026-12-08 and what the owner approved
+  (2026-12-11):** `main` was 349 commits behind the real trunk
+  (`ccr-a3dc11d9-lh43d5`, pull request 2), so scheduled workflows
+  never ran; merge 2 so `main` is the trunk, then the host follows
+  `main`. Six stale issues closed (twin, builders, matrix-bots,
+  project-board). `build-image` and `yoga-c940` workflows removed (the
+  cache workflow does their work). Pull request 2 was blocked by the
+  squash of 30, whose body has a 268-character line: `commit-lint` now
+  has a dated list of exempt single commits. Not done: deleting the
+  merged branches `ccr-24e26c2e-xr1qn3` and `ccr-e29dd1ae-s76oa4` (a
+  session cannot delete branches); the typed plan
+  (`modules/plan/items.nix`, last gathered 2026-11-07) rewritten to
+  this week's decisions as the one board, the teams' backlog and its
+  Markdown briefs folded in; the five hand-written workflows (infra,
+  github-bootstrap, host-install, host-console, host-rescue) declared
+  in the generator; the audit of all 66 modules, keep or remove.
+- **A public portfolio** on our own domain (the owner, 2026-12-11): a
+  better resume, selected work; and one consistent, academic house
+  style (type, spacing) for every page of ours, no ad hoc UI.
+- Order proposed: clean install on the laptop; Forgejo with two-way
+  mirror; the runner on the host; the workstation's profile; devices.
+  Each needs an apply on the owner's word. Unmeasured: whether the
+  host has room for Forgejo and a runner that builds images.
+
 Next (the owner, 2026-12-07): every device registers to our domain,
 reports its status there and is piloted from there. Planned as
 `modules/devices`: a declaration per device, an outbound-only tunnel of

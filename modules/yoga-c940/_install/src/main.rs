@@ -9,6 +9,13 @@
 //!   2  Install inside the laptop      on the laptop's own drive, erasing it
 //!   3  Look                           read only: drives, network, errors
 //!   4  The hardware list              read only: what this laptop is made of
+//!   5  A workspace                    tmux: a root terminal, a watch of
+//!                                     the kernel and the drives, and
+//!                                     these choices, each in a window
+//!   6  The workspace with an agent    Proton Pass sign-in by a code the
+//!                                     phone reads, then the harness with
+//!                                     its key from Pass as the first
+//!                                     window
 //!
 //! A drive is known by how it is attached (on USB, a card, inside the
 //! laptop), as the kernel says, never by what it is called.
@@ -20,12 +27,12 @@
 //! program), the pinned system from our cache, and a restart. Anything
 //! that fails stops there with the reason; nothing is erased before the
 //! word is typed.
-use std::io::{BufRead, Write};
+use std::io::{BufRead, BufReader, Write};
 use std::net::ToSocketAddrs;
 use std::path::Path;
-use std::process::{Command, ExitCode};
+use std::process::{Command, ExitCode, Stdio};
 use std::time::Duration;
-use yoga_install::{chosen, confirmed, drives, externals, faulty, install, internals, raid_mode, stick, Drive, Install, Plan, ERASE};
+use yoga_install::{chosen, confirmed, drives, externals, faulty, install, internals, link, raid_mode, stick, takes_writes, workspace, Drive, Install, Plan, ERASE, SESSION};
 
 fn say(text: &str) {
     println!("\n== {text}");
@@ -86,19 +93,27 @@ fn onto(plan: &Plan, target: &Drive, how: &Install, kept: &str, after: &str, cle
         return Err("stopped: nothing was erased".into());
     }
     if clear_marker {
-        // A drive that was half of an Intel RST pair still carries the
-        // record of it, and the kernel holds such a drive. It is let go
-        // and the record wiped, so the layout meets a free, plain drive.
-        say("the old RAID record on the drive is cleared");
+        // A drive that was half of an Intel RST pair is held by the kernel
+        // as such; it is let go first.
         let _ = Command::new("mdadm").args(["--stop", "--scan"]).status();
-        ran("wipefs", &["--all".to_owned(), "--force".to_owned(), target.device.clone()])?;
     }
+    // Both ends go: the old partition tables and any RAID record live
+    // there. A drive that will not take this will not take a system.
+    say("the drive is cleared at both ends and asked to confirm it kept the writes");
+    if let Err(why) = takes_writes(Path::new(&target.device)) {
+        health();
+        return Err(format!("{} refused to be written ({why}). Nothing was installed. A drive that reads but will not write has failed and needs replacing; the kernel's and the drive's own account is above", target.device));
+    }
+    let _ = Command::new("wipefs").args(["--all", "--force", &target.device]).status();
     // The layout writes to one fixed path, pointed here at the drive chosen.
     let _ = std::fs::remove_file(&how.target);
     std::os::unix::fs::symlink(&target.device, &how.target).map_err(|e| format!("{}: {e}", how.target))?;
     say("the drive is laid out");
     println!("You are now asked for the drive's passphrase, twice. You will type it at every power-on, so choose one you will keep.");
-    ran(&how.layout, &[])?;
+    if let Err(why) = ran(&how.layout, &[]) {
+        health();
+        return Err(format!("the layout of {} failed ({why}); the kernel's and the drive's own account is above", target.device));
+    }
     say("the system is installed from our cache");
     let command = install(plan, &how.system);
     ran(&command[0], &command[1..])?;
@@ -165,6 +180,76 @@ fn show(title: &str, program: &str, args: &[&str]) {
     }
 }
 
+/// What the kernel last complained of, and each NVMe drive's own account
+/// of its health (critical_warning other than 0, or media errors, mean
+/// the drive is failing).
+fn health() {
+    show("the kernel's last errors", "dmesg", &["--level=err,crit,alert,emerg", "--ctime", "--nopager"]);
+    let (all, _) = here();
+    for d in all.iter().filter(|d| d.device.starts_with("/dev/nvme")) {
+        show(&format!("{} ({}, {} GB), its own health record", d.device, d.model, d.gigabytes), "nvme", &["smart-log", &d.device]);
+    }
+}
+
+/// Opens the tmux workspace on this console, making it if it is not
+/// there. Leaving it (Ctrl-a d) returns to the choices; it keeps running.
+fn open(agent: Option<&[String]>) -> Result<(), String> {
+    let tmux = |args: &[String]| Command::new("tmux").args(args).status().is_ok_and(|s| s.success());
+    let exists = Command::new("tmux").args(["has-session", "-t", SESSION]).stderr(Stdio::null()).status().is_ok_and(|s| s.success());
+    if exists && agent.is_some() {
+        // A workspace made without the agent gains it as a window.
+        let mut add = vec!["new-window".to_owned(), "-t".to_owned(), SESSION.to_owned(), "-n".to_owned(), "agent".to_owned()];
+        add.extend(agent.unwrap_or_default().iter().cloned());
+        let _ = tmux(&add);
+    } else if !exists {
+        for command in workspace(agent) {
+            if !tmux(&command) {
+                return Err(format!("tmux {} failed", command.join(" ")));
+            }
+        }
+    }
+    ran("tmux", &["attach-session".to_owned(), "-t".to_owned(), SESSION.to_owned()])
+}
+
+/// The workspace without the agent: a terminal, the watch, the choices.
+fn terminal() -> Result<(), String> {
+    say("the workspace (Ctrl-a d comes back to the choices; Shift-Left and Shift-Right change window)");
+    open(None)
+}
+
+/// Signs this stick in to Proton Pass if it is not, drawing the sign-in
+/// link as a code the phone reads, so nothing is typed.
+fn signed_in() -> Result<(), String> {
+    let quiet = |c: &mut Command| c.stdout(Stdio::null()).stderr(Stdio::null()).status().is_ok_and(|s| s.success());
+    if quiet(Command::new("pass-cli").arg("info")) {
+        return Ok(());
+    }
+    say("Proton Pass: point the phone's camera at the code and approve");
+    let mut login = Command::new("pass-cli").arg("login").stdout(Stdio::piped()).spawn().map_err(|e| format!("pass-cli: {e}"))?;
+    if let Some(out) = login.stdout.take() {
+        for printed in BufReader::new(out).lines().map_while(Result::ok) {
+            println!("{printed}");
+            if let Some(address) = link(&printed) {
+                let _ = Command::new("qrencode").args(["--type", "UTF8", "--margin", "2", address]).status();
+            }
+        }
+    }
+    match login.wait() {
+        Ok(status) if status.success() => Ok(()),
+        Ok(status) => Err(format!("the Proton Pass sign-in ended with {status}")),
+        Err(e) => Err(format!("pass-cli: {e}")),
+    }
+}
+
+/// The agent, here on the laptop, with this machine in its hands, in
+/// the first window of the workspace.
+fn agent(plan: &Plan) -> Result<(), String> {
+    network(plan);
+    signed_in()?;
+    say("the workspace, with the agent (Ctrl-a d comes back to the choices)");
+    open(Some(&plan.agent))
+}
+
 fn look() -> Result<(), String> {
     say("what this machine has (nothing is changed)");
     let (all, stick) = here();
@@ -175,7 +260,7 @@ fn look() -> Result<(), String> {
     show("partitions (BitLocker under FSTYPE means locked: it needs its 48-digit recovery key)", "lsblk", &["-o", "NAME,TRAN,SIZE,TYPE,FSTYPE,LABEL"]);
     show("network devices", "nmcli", &["device", "status"]);
     show("radios (blocked: yes means switched off)", "rfkill", &["list"]);
-    show("the kernel's last errors", "dmesg", &["--level=err,crit,alert,emerg", "--ctime", "--nopager"]);
+    health();
     Ok(())
 }
 
@@ -195,14 +280,18 @@ fn run() -> Result<(), String> {
         println!("  2  Install inside the laptop (erases the internal drive you pick)");
         println!("  3  Look: drives, network, errors (changes nothing)");
         println!("  4  This laptop's hardware list (changes nothing)");
-        print!("Which? 1 to 4, then Enter: ");
-        let outcome = match chosen(&line(), 4) {
+        println!("  5  A workspace: terminal, watch and these choices, in tmux");
+        println!("  6  The workspace with an agent (Proton Pass sign-in, then the harness)");
+        print!("Which? 1 to 6, then Enter: ");
+        let outcome = match chosen(&line(), 6) {
             Some(0) => outside(&plan),
             Some(1) => inside(&plan),
             Some(2) => look(),
             Some(3) => hardware(),
+            Some(4) => terminal(),
+            Some(5) => agent(&plan),
             _ => {
-                println!("That is not 1, 2, 3 or 4.");
+                println!("That is not a number from 1 to 6.");
                 continue;
             }
         };
