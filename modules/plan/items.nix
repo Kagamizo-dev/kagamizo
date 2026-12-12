@@ -103,11 +103,6 @@ in
         id = "fdroid-store";
         title = "Our own F-Droid repository of vetted, accountless apps, built by Nix";
       }
-      {
-        id = "android-twin-test";
-        title = "A CI boot test of the phone's twin with our parameters";
-        dependsOn = [ "os/grapheneos-params" ];
-      }
       (
         {
           id = "pi-serving-test";
@@ -1465,13 +1460,6 @@ in
         id = "drive-hop";
         title = "The Proton Drive hop on the host";
       }
-      (
-        {
-          id = "multimodal";
-          title = "Images and video: ComfyUI, Janus-Pro, Qwen-Image or FLUX, Wan 2.2";
-        }
-        // owner "gpu"
-      )
     ]
     // track "security" [
       {

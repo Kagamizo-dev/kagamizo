@@ -423,12 +423,6 @@ in
           host = "pixel-9a";
           why = "the kit's screen: GrapheneOS, the web target installed from the browser";
         };
-        android-twin = {
-          kind = "android";
-          platform = "x86_64-android";
-          host = "pixel-9a";
-          why = "the phone's twin on jingzo-host: the agents' sandboxed Pixel, which opens the web target like the phone";
-        };
       };
 
       # The shell is base (its own Settings row) and registers its own apps;
