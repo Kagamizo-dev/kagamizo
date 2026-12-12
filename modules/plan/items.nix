@@ -427,8 +427,9 @@ in
       )
       {
         id = "safe-request-workflows";
-        title = "The request-file workflows cannot start from a merge that merely brings the files in";
-        source = "2026-12-12, the rescue incident";
+        title = "The request-file workflows start only from a plain push to main, never a new branch or a force-push";
+        status = "active";
+        source = "2026-12-12, the two rescue incidents";
       }
       {
         id = "host-journal";

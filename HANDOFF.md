@@ -209,6 +209,14 @@ The owner's decisions for the DevOps surface (2026-12-07):
   every workflow's trigger against the diff.** To fix in code: the
   request-file workflows must not fire on a merge that merely brings
   the files in.
+- **It happened twice.** At 09:32 a force-push of the session's own
+  branch (re-based on the squashed `main`) had the request files in
+  its compared range and started the same four workflows; `host-rescue`
+  put the host in rescue again at 09:33. Left alone, `host-rescue`
+  times out after 30 minutes and its exit step boots NixOS again;
+  cancelling it skips that step. Only `host-install` needs cancelling.
+  The four workflows are now limited to plain pushes to `main`
+  (`branches: [main]`, and not forced, not a new branch).
 - Unexplained: the tunnel had already gone down at 04:41 UTC that day,
   a minute after the host's daily update (which pulled pull request
   31: the stick, two removed workflows, the `stick` secret profile).

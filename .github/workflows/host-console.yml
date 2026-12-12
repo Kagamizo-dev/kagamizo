@@ -3,8 +3,12 @@ name: host-console
 # A screenshot of jingzo-host's console (modules/hetzner/console.nix), kept as
 # the run's artifact: the host has no SSH, so its screen shows its state
 # (host-report). Starts when .github/host-console.request changes.
+# Only a plain push to main that changes the request file starts this: never
+# another branch, a new branch, or a force-push, whose compared range can
+# take in the file without anyone having asked (the incidents of 2026-12-12).
 on:
   push:
+    branches: [main]
     paths:
       - .github/host-console.request
 
@@ -12,6 +16,7 @@ permissions: {}
 
 jobs:
   screenshot:
+    if: github.event.forced == false && github.event.created == false
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
