@@ -197,6 +197,38 @@ The owner's decisions for the DevOps surface (2026-12-07):
 - **A public portfolio** on our own domain (the owner, 2026-12-11): a
   better resume, selected work; and one consistent, academic house
   style (type, spacing) for every page of ours, no ad hoc UI.
+- **2026-12-12: `main` is the trunk (`887c5ab`, the squash of pull
+  request 2), and what that merge did.** On `main` the four
+  `.github/*.request` files were new, so the push started
+  `host-install`, `host-rescue`, `host-console` and `github-bootstrap`.
+  All four were cancelled; `host-install` never started, but
+  `host-rescue` had already put `jingzo-host` into Hetzner's rescue
+  system (09:14 UTC) and was cancelled before it booted NixOS again.
+  The owner allowed one restart through Hetzner's API; the tunnel came
+  back healthy within a minute. **Before any merge to `main`, read
+  every workflow's trigger against the diff.** To fix in code: the
+  request-file workflows must not fire on a merge that merely brings
+  the files in.
+- Unexplained: the tunnel had already gone down at 04:41 UTC that day,
+  a minute after the host's daily update (which pulled pull request
+  31: the stick, two removed workflows, the `stick` secret profile).
+  The host's journal for 04:40 has not been read.
+- **The merge deleted `ccr-a3dc11d9-lh43d5`**, the branch the host and
+  the laptop pull from (`hetzner.host.flake`). Their daily update
+  fails until that name exists again or they follow `main`; a session
+  was refused the push that recreates it.
+- Cloudflare, read on 2026-12-12 with the read-only token: what exists
+  equals what is declared (3 zones, 33 DNS records, 1 Worker
+  `kagamizo-status` at `status.mirazo.org`, 1 tunnel, 7 Access
+  applications, 1 bucket, no Pages).
+- **Nothing is written from scratch** (the owner, 2026-12-12): not one
+  UI component or template; established open-source ones are
+  parameterised only. What we write, UI components included, is Rust,
+  with as few dependencies as possible and no npm. Grafana is the
+  monitoring console, its keys in Proton Pass. One front page links
+  every subdomain. The domains are personal and the LLC's: a company
+  site, a business ERP, a portfolio. Open: which domain carries the
+  portfolio and what goes in it; which ERP functions matter.
 - Order proposed: clean install on the laptop; Forgejo with two-way
   mirror; the runner on the host; the workstation's profile; devices.
   Each needs an apply on the owner's word. Unmeasured: whether the
