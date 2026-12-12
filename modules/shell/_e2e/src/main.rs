@@ -222,6 +222,23 @@ async fn settled(page: &Page) -> Result<(String, Measured)> {
     let mut last = None;
     for _ in 0..50 {
         tokio::time::sleep(std::time::Duration::from_millis(40)).await;
+        // A page still loading has not shown its heading yet: measured then,
+        // it reads as a page with none (2026-12-12, the bank page's way home).
+        match page.evaluate("document.readyState").await.map(|v| v.into_value::<String>()) {
+            Ok(Ok(state)) if state == "complete" => {}
+            Ok(Ok(state)) => {
+                last = Some(anyhow::anyhow!("the page was still {state}"));
+                continue;
+            }
+            Ok(Err(e)) => {
+                last = Some(e.into());
+                continue;
+            }
+            Err(e) => {
+                last = Some(e.into());
+                continue;
+            }
+        }
         match eval::<Measured>(page, MEASURE).await {
             Ok(m) => {
                 let landed: String = page.evaluate("location.href").await?.into_value()?;

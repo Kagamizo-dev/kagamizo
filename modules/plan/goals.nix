@@ -23,6 +23,10 @@
         title = "Our own bank";
         why = "Legal and tax identity bound to every source of revenue: one app wrapping Mercury, Public and IBKR, trading paper and live, the registered agent, the IRS and the states, every flow in and out (foreign accounts included) and every loan between entities and services, with its own lawyers and accountants as its teams (2026-11-07).";
       };
+      domain = {
+        title = "Everything on our own domains, as code";
+        why = "The domains are personal and the LLC's: code, pipelines, the board, telemetry, the company site, the ERP and the portfolio are self-hosted on Hetzner behind our own names, declared in the repository and changed only through OpenTofu and the pipeline. Nothing is written from scratch: established open-source consoles, templates and components are parameterised, and what we write is Rust (2026-12-07 to 2026-12-12).";
+      };
       income = {
         title = "Income that runs by itself";
         why = "Algorithmic trading and published research, paper before money (2026-10-31, 2026-11-04).";
@@ -34,6 +38,11 @@
     };
 
     tracks = {
+      domain = {
+        title = "Our domains";
+        goal = "domain";
+        team = "upkeep";
+      };
       plan = {
         title = "Plan";
         goal = "teams";
@@ -127,6 +136,27 @@
     };
 
     decisions = {
+      # Open, for the domains (2026-12-12).
+      portfolio = {
+        question = "Which domain carries the portfolio, and which work is shown first?";
+        recommended = "kagamizo.com as the company front page, the portfolio under it; the owner names the work.";
+      };
+      erp = {
+        question = "Which functions must the business ERP cover (accounting, invoicing, inventory, projects)?";
+        recommended = "Name the functions first; the established open-source candidate follows from them.";
+      };
+      front-end = {
+        question = "Which Rust component library renders the pages that are ours?";
+        recommended = "Pick by looking: the same page in two or three candidates, each held to the accessibility tests.";
+      };
+      plan-tracks = {
+        question = "Which of the plan's tracks of 2026-11-07 are kept, and which are dropped?";
+        recommended = "The owner reads the audit's keep-or-remove list, track by track and module by module.";
+      };
+      host-update-source = {
+        question = "May the branch ccr-a3dc11d9-lh43d5 be recreated at main's commit, so the host and the laptop can learn to follow main?";
+        recommended = "Yes: the host can only receive the change of source through the name it already follows.";
+      };
       # Decided.
       agents-sign-in = {
         question = "Do agents sign up or sign in to third-party accounts?";

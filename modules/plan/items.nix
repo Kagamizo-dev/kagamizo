@@ -103,11 +103,6 @@ in
         id = "fdroid-store";
         title = "Our own F-Droid repository of vetted, accountless apps, built by Nix";
       }
-      {
-        id = "android-twin-test";
-        title = "A CI boot test of the phone's twin with our parameters";
-        dependsOn = [ "os/grapheneos-params" ];
-      }
       (
         {
           id = "pi-serving-test";
@@ -411,6 +406,185 @@ in
         {
           id = "registrar";
           title = "Registrar prerequisites: payment, contact, agreement";
+        }
+        // action
+      )
+    ]
+    // track "domain" [
+      (
+        {
+          id = "host-follows-main";
+          title = "The host and the laptop follow main; the deleted trunk name is no longer needed";
+          status = "active";
+          source = "2026-12-12";
+        }
+        // owner "host-update-source"
+      )
+      {
+        id = "safe-request-workflows";
+        title = "The request-file workflows start only from a plain push to main, never a new branch or a force-push";
+        status = "active";
+        source = "2026-12-12, the two rescue incidents";
+      }
+      {
+        id = "host-journal";
+        title = "Read the host's journal for 2026-12-12 04:40: why the tunnel stayed down after the daily update";
+        source = "2026-12-12";
+      }
+      (
+        {
+          id = "plan-current";
+          title = "This plan made current: tracks kept or dropped, the teams' backlog folded in, no Markdown briefs";
+          status = "active";
+          source = "2026-12-08";
+        }
+        // owner "plan-tracks"
+      )
+      {
+        id = "modules-audit";
+        title = "All 66 modules audited: a keep-or-remove list for the owner, nothing removed before it";
+        source = "2026-12-08";
+      }
+      {
+        id = "workflows-declared";
+        title = "The five hand-written workflows generated from declarations, one pipeline per infrastructure process";
+        dependsOn = [ "domain/safe-request-workflows" ];
+        source = "2026-12-08";
+      }
+      {
+        id = "branches";
+        title = "Merged branches removed by declaration in the repository's GitHub settings";
+        source = "2026-12-11";
+      }
+      {
+        id = "state-r2";
+        title = "OpenTofu state moved to our own storage";
+        source = "2026-11-15";
+      }
+      {
+        id = "token-rule";
+        title = "The typed token rule: no stored sessions, and Lean proves no device holds a token that changes infrastructure";
+        source = "2026-11-15, 2026-12-07";
+      }
+      {
+        id = "host-capacity";
+        title = "The host's memory and disk measured on the host: room for Forgejo, a runner and telemetry";
+        source = "2026-12-08";
+      }
+      {
+        id = "git";
+        title = "git.jingzo.org: Forgejo, the source of truth, GitHub its mirror both ways";
+        dependsOn = [ "domain/host-capacity" ];
+        source = "2026-12-04, 2026-12-07";
+      }
+      {
+        id = "issues";
+        title = "Forgejo issues and boards rendered from this plan; GitHub's issues retired";
+        dependsOn = [
+          "domain/git"
+          "domain/plan-current"
+        ];
+        source = "2026-12-07";
+      }
+      {
+        id = "runner";
+        title = "The pipeline's runner on the host, with our cache; checks moved over one workflow at a time";
+        dependsOn = [
+          "domain/git"
+          "domain/state-r2"
+        ];
+        source = "2026-12-07";
+      }
+      {
+        id = "pipelines";
+        title = "pipelines.jingzo.org: every run in one place, from Forgejo itself";
+        dependsOn = [ "domain/runner" ];
+        source = "2026-12-07";
+      }
+      {
+        id = "inventory";
+        title = "A pipeline check that lists anything in Cloudflare or Hetzner that OpenTofu's state does not hold";
+        source = "2026-12-08; equal by hand on 2026-12-12";
+      }
+      {
+        id = "telemetry";
+        title = "Grafana with metrics and logs for the host and every service, dashboards declared, its keys in Proton Pass";
+        dependsOn = [ "domain/host-capacity" ];
+        source = "2026-12-12";
+      }
+      {
+        id = "devices";
+        title = "Devices registered to the domain: each reports, and is piloted from there";
+        dependsOn = [ "domain/telemetry" ];
+        source = "2026-12-07";
+      }
+      {
+        id = "workstation-profile";
+        title = "The workstation's profile: the OpenRouter key, push access, read-only Cloudflare and Hetzner tokens";
+        dependsOn = [
+          "domain/token-rule"
+          "domain/git"
+        ];
+        source = "2026-12-07";
+      }
+      (
+        {
+          id = "front-door";
+          title = "One front page linking every subdomain, from an established template; the hand-written shell pages retired";
+          source = "2026-12-12";
+        }
+        // owner "front-end"
+      )
+      {
+        id = "house-style";
+        title = "One academic house style for every page of ours, and a pipeline rule that refuses authored styles and components";
+        dependsOn = [ "domain/front-door" ];
+        source = "2026-12-11";
+      }
+      {
+        id = "legal-pages";
+        title = "Privacy, terms, disclosures and company details on every public site, from established open-source templates";
+        source = "2026-12-12";
+      }
+      (
+        {
+          id = "portfolio";
+          title = "The portfolio: selected work on our own domain";
+          dependsOn = [
+            "domain/house-style"
+            "domain/legal-pages"
+          ];
+          source = "2026-12-11";
+        }
+        // owner "portfolio"
+      )
+      {
+        id = "company-site";
+        title = "kagamizo.com: the company's site";
+        dependsOn = [
+          "domain/house-style"
+          "domain/legal-pages"
+        ];
+        source = "2026-12-12";
+      }
+      (
+        {
+          id = "erp";
+          title = "The business ERP: an established open-source one, configured";
+          source = "2026-12-12";
+        }
+        // owner "erp"
+      )
+      {
+        id = "mail";
+        title = "mail.jingzo.org: a mail-only name so agents can send and automate email";
+        source = "2026-12-08";
+      }
+      (
+        {
+          id = "chat-front";
+          title = "agents.jingzo.org serves our chat in place of Open WebUI";
+          source = "2026-11-16";
         }
         // action
       )
@@ -1286,13 +1460,6 @@ in
         id = "drive-hop";
         title = "The Proton Drive hop on the host";
       }
-      (
-        {
-          id = "multimodal";
-          title = "Images and video: ComfyUI, Janus-Pro, Qwen-Image or FLUX, Wan 2.2";
-        }
-        // owner "gpu"
-      )
     ]
     // track "security" [
       {
