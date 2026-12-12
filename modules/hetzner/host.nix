@@ -393,6 +393,7 @@ let
             pkgs.systemd
             pkgs.coreutils
             pkgs.gnugrep
+            pkgs.procps
           ];
           serviceConfig = {
             Type = "oneshot";
@@ -406,6 +407,11 @@ let
             ip -4 -brief addr
             resolvectl dns 2>/dev/null | grep -v '^Global' || true
             echo "-- failed units"; systemctl --failed --no-legend --plain || true
+            # What the host has left: asked for on 2026-12-12, before Forgejo,
+            # a runner and telemetry are put beside what already runs here.
+            echo "-- memory (MB)"; free -m || true
+            echo "-- disk"; df -h / /nix /var/lib 2>/dev/null || true
+            echo "-- largest by memory"; systemd-cgtop --batch --iterations=1 --order=memory --depth=2 2>/dev/null | head -14 || true
             [ -r /var/lib/kagamizo/host-token ] && echo "-- host token: present" || echo "-- host token: MISSING"
             echo "-- migration-staging"; journalctl -u migration-staging -b --no-pager -n 12 -o cat || true
             echo "-- paper trading"; systemctl list-timers 'trading-*' --no-legend --plain || true

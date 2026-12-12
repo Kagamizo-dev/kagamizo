@@ -217,6 +217,37 @@ The owner's decisions for the DevOps surface (2026-12-07):
   cancelling it skips that step. Only `host-install` needs cancelling.
   The four workflows are now limited to plain pushes to `main`
   (`branches: [main]`, and not forced, not a new branch).
+- **Host capacity, as far as it can be read without a shell
+  (2026-12-12):** cx33, 4 cores, 8 GB, 80 GB disk, 250 GB volume; two
+  weeks of processor load average 41 of 400 percent, peak 276; disk
+  about 9 reads and 7 writes a second. 22 services of ours are
+  declared on it, three with memory caps of 4, 3 and 3 GB (the local
+  model, media, the phone's twin), on 8 GB with compressed memory and
+  8 GB of swap. Memory and disk in use are not in Hetzner's API:
+  `host-report` now prints them (`free`, `df`, the largest units), to
+  be read with `host-console` after the host's next update. Hetzner's
+  own list on that day: cx43 (8 cores, 16 GB) 18.49 and cx53 (16
+  cores, 32 GB) 34.99 a month, against cx33's 9.99.
+- The console read at 09:32 showed failed units: the trading paper
+  and research services, for want of a Proton Pass login
+  (`Mirazo-Root / Public`).
+- **The module audit (2026-12-12), proposed to the owner, nothing
+  removed:** keep as the platform: _lib, accounts, cache, catalog, ci,
+  claude, cloudflare, core, github, governance, hetzner, identity,
+  lean, operations, organization, perf, plan, proton, repo, runtime,
+  statestore, tokens, openrouter, agents, yoga-c940, tmux, tools.
+  Keep as thin provider declarations (a sign-in or pass-through, as
+  the owner described for Mercury): mercury, northwest, public, ibkr,
+  paypal, amazon, arxiv, experian, and the accounts being left (apple,
+  google, microsoft, chase, capital-one, credit-one, discover, dji)
+  until migration closes them. For the owner to keep or drop: trading
+  and research (11,900 and 1,300 lines; their host services are
+  failing), bank, money, compliance, legal, logistics, kit, media,
+  android, browser, mailbox, migration, rea, security, dsh, rpi5.
+  Replace under the nothing-from-scratch rule: shell, site, desktop,
+  welcome, setup (our own pages and screens). Remove as legacy:
+  proton-mail's CLI, the orca launchers, Open WebUI once our chat
+  serves agents.jingzo.org.
 - Unexplained: the tunnel had already gone down at 04:41 UTC that day,
   a minute after the host's daily update (which pulled pull request
   31: the stick, two removed workflows, the `stick` secret profile).
