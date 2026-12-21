@@ -36,12 +36,22 @@ import (
 
 	"github.com/ProtonMail/go-proton-api"
 	"github.com/ProtonMail/gopenpgp/v2/crypto"
+	"github.com/go-resty/resty/v2"
 )
 
 const (
-	hostURL    = proton.DefaultHostURL
-	appVersion = "other-kagamizo-proton-mail@0.1.0"
+	hostURL = proton.DefaultHostURL
+	// Proton validates the app-version's platform prefix; `other` is refused
+	// ("Platform `other` is not valid"), so we present as the web mail client.
+	// Overridable for probing which client version the API accepts.
 )
+
+var appVersion = func() string {
+	if v := os.Getenv("PROTON_APP_VERSION"); v != "" {
+		return v
+	}
+	return "web-mail@6.0.0"
+}()
 
 type session struct {
 	UID          string
@@ -89,7 +99,7 @@ func main() {
 }
 
 func run() error {
-	usage := errors.New("usage: proton-mail <login | plan <state> | apply <state> [--prune] | domains>")
+	usage := errors.New("usage: proton-mail <login | plan <state> | apply <state> [--prune] | domains | addresses>")
 	if len(os.Args) < 2 {
 		return usage
 	}
@@ -114,6 +124,12 @@ func run() error {
 			return err
 		}
 		return json.NewEncoder(os.Stdout).Encode(ds)
+	case "addresses":
+		ads, err := a.addresses(ctx)
+		if err != nil {
+			return err
+		}
+		return json.NewEncoder(os.Stdout).Encode(ads)
 	case "plan", "apply":
 		if len(os.Args) < 3 {
 			return usage
@@ -139,6 +155,21 @@ func login(ctx context.Context, m *proton.Manager) error {
 	if user == "" || pass == "" {
 		return errors.New("login needs PROTON_USERNAME and PROTON_PASSWORD (from secretspec)")
 	}
+
+	// The current API requires Intent on /auth/v4/info; go-proton-api's
+	// AuthInfoReq carries only Username, so add it for that one route.
+	m.AddPreRequestHook(func(_ *resty.Client, r *resty.Request) error {
+		if strings.HasSuffix(r.URL, "/auth/v4/info") {
+			if req, ok := r.Body.(proton.AuthInfoReq); ok {
+				r.Body = struct {
+					Username string
+					Intent   string
+				}{req.Username, "Proton"}
+			}
+		}
+		return nil
+	})
+
 	c, auth, err := m.NewClientWithLogin(ctx, user, []byte(pass))
 	var apiErr *proton.APIError
 	if errors.As(err, &apiErr) && apiErr.IsHVError() {
@@ -279,6 +310,78 @@ func (a *api) domains(ctx context.Context) ([]domain, error) {
 	var res struct{ Domains []domain }
 	err := a.do(ctx, http.MethodGet, "/core/v4/domains?PageSize=100", nil, &res)
 	return res.Domains, err
+}
+
+// address is one live Proton address (registered email), as non-secret
+// metadata: its domain, status and type.
+type address struct {
+	Domain      string `json:"domain"`
+	Email       string `json:"email"`
+	Status      string `json:"status"`
+	Type        string `json:"type"`
+	DisplayName string `json:"displayName,omitempty"`
+	Send        bool   `json:"send"`
+	Receive     bool   `json:"receive"`
+}
+
+func addressStatus(s proton.AddressStatus) string {
+	switch s {
+	case proton.AddressStatusEnabled:
+		return "enabled"
+	case proton.AddressStatusDisabled:
+		return "disabled"
+	case proton.AddressStatusDeleting:
+		return "deleting"
+	default:
+		return "unknown"
+	}
+}
+
+func addressType(t proton.AddressType) string {
+	switch t {
+	case proton.AddressTypeOriginal:
+		return "original"
+	case proton.AddressTypeAlias:
+		return "alias"
+	case proton.AddressTypeCustom:
+		return "custom"
+	case proton.AddressTypePremium:
+		return "premium"
+	case proton.AddressTypeExternal:
+		return "external"
+	default:
+		return "unknown"
+	}
+}
+
+func (a *api) addresses(ctx context.Context) ([]address, error) {
+	ads, err := a.c.GetAddresses(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]address, 0, len(ads))
+	for _, ad := range ads {
+		domain := ""
+		if i := strings.LastIndex(ad.Email, "@"); i >= 0 {
+			domain = ad.Email[i+1:]
+		}
+		out = append(out, address{
+			Domain:      domain,
+			Email:       ad.Email,
+			Status:      addressStatus(ad.Status),
+			Type:        addressType(ad.Type),
+			DisplayName: ad.DisplayName,
+			Send:        bool(ad.Send),
+			Receive:     bool(ad.Receive),
+		})
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Domain != out[j].Domain {
+			return out[i].Domain < out[j].Domain
+		}
+		return out[i].Email < out[j].Email
+	})
+	return out, nil
 }
 
 func (a *api) refresh(ctx context.Context, id string) (domain, error) {

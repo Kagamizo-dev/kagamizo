@@ -29,17 +29,25 @@ let
     inherit lib;
     fx = inputs.nix-effects.lib;
   };
-  infraVaults = t.infraVaults entities config.proton.infraVaults;
+  infraVaults = t.infraVaults entities {
+    root = stageVault;
+    entity = stageVault;
+    ci = stageVault;
+    agents = stageVault;
+    state = stageVault;
+    host = stageVault;
+    cache = stageVault;
+    install = stageVault;
+    hostState = stageVault;
+  };
 
-  # Each legal identity's sessions (OAuth sessions its agents may use),
-  # apart from its logins: an agent token opens this vault, never the other.
-  sessionVaults = lib.mapAttrs (_: e: "${e.vault}-Sessions") entities;
+  # The selected stage's vault: beta, staging or prod.
+  stageVault = config.proton.stages.${config.proton.stage};
 
-  vaults = lib.unique (
-    lib.mapAttrsToList (_: e: e.vault) entities
-    ++ lib.attrValues infraVaults
-    ++ lib.attrValues sessionVaults
-  );
+  # Sessions (OAuth sessions its agents/CLIs may use) live in the stage vault too.
+  sessionVaults = lib.mapAttrs (_: _: stageVault) entities;
+
+  vaults = lib.unique (lib.attrValues config.proton.stages);
 
   # Every (vault, item) pair secretspec.toml refers to.
   inherit (config.proton.secretspec) providers profiles;
@@ -59,9 +67,23 @@ let
 in
 {
   options.proton = {
+    stage = mkOption {
+      type = types.enum [
+        "beta"
+        "staging"
+        "prod"
+      ];
+      default = "prod";
+      description = "The pipeline stage every vault reference resolves to.";
+    };
+    stages = mkOption {
+      type = types.attrsOf types.str;
+      readOnly = true;
+      description = "The three pipeline vaults: beta, staging, prod.";
+    };
     infraVaults = mkOption {
       type = types.attrsOf types.str;
-      description = "Vaults holding the infra secrets: root (person), entity, ci, agents, state, host, cache.";
+      description = "The infra secret vault refs, all pointing at the selected stage's vault.";
     };
     vaults = mkOption {
       type = types.listOf types.str;
@@ -76,30 +98,15 @@ in
 
   config = {
     proton = {
-      # Your personal root vault (your own logins, the agent tokens until they
-      # are handed over); Kagamizo's own secrets (its GitHub organization, its
-      # logins) in its vault. CI and agents each get a vault of their own, so an
-      # agent token can never read the others; the OpenTofu state sits in a
-      # vault both open, at the roles in agents.nix.
-      infraVaults = {
-        root = "Mirazo-Root";
-        entity = "Kagamizo-LLC";
-        ci = "Kagamizo-CI";
-        agents = "Kagamizo-Agents";
-        state = "Kagamizo-State";
-        # What the always-on host (modules/kagamizo-host) reads at boot.
-        host = "Kagamizo-Host";
-        # The build cache's signing key and R2 keys (modules/cache): CI on
-        # any branch pushes, every machine pulls over HTTPS with no secret.
-        cache = "Kagamizo-Cache";
-        # The host's install key (modules/hetzner/install.nix): only the
-        # host-install workflow's agent opens it.
-        install = "Kagamizo-Install";
-        # What jingzo-host writes (its volume key, its refreshed sessions):
-        # an agent is read-only in its own vault, editor here.
-        hostState = "Kagamizo-Host-State";
+      # Three pipeline vaults. beta: placeholders, freely mutated; staging:
+      # test credentials; prod: live secrets. Everything resolves to the
+      # selected stage's vault (proton.stage, default prod).
+      stages = {
+        beta = "Mirazo-Beta";
+        staging = "Mirazo-Staging";
+        prod = "Mirazo-Prod";
       };
-      inherit vaults sessionVaults;
+      inherit infraVaults vaults sessionVaults;
     };
 
     perSystem =
@@ -141,6 +148,7 @@ in
                     titles=$(${
                       cli.passCli "item list" {
                         vault-name.shell = "$vault";
+                        filter-state = "active";
                         output = "json";
                       }
                     } | jq -c '[.items[].title]')

@@ -22,9 +22,8 @@ def sections(text):
         if header:
             current = header.group(1)
             found[current] = []
-        elif not line.strip():
-            current = None
         elif current:
+            # Blank lines separate options in newer clap help; keep the section.
             found[current].append(line)
     return found
 

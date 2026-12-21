@@ -70,7 +70,7 @@ in
   config = {
     protonMail.login = {
       vault = config.proton.infraVaults.root;
-      item = "Email-ZachariahMain";
+      item = "Proton-Root";
     };
 
     # Mail to anything@ a domain lands where automations read it.
@@ -142,14 +142,14 @@ in
                 keep
                 exit "$status"
                 ;;
-              plan | domains)
+              plan | domains | addresses)
                 PROTON_MAIL_SESSION=$(secretspec get PROTON_MAIL_SESSION --file "$spec" --profile proton-mail --reason "$reason")
                 export PROTON_MAIL_SESSION
                 status=0
                 if [ "$1" = plan ]; then
                   proton-mail plan "$state" 3>"$work/session" || status=$?
                 else
-                  proton-mail domains 3>"$work/session" || status=$?
+                  proton-mail "$1" 3>"$work/session" || status=$?
                 fi
                 keep
                 exit "$status"
@@ -163,7 +163,7 @@ in
                 exit "$status"
                 ;;
               *)
-                echo "usage: mail <login|plan|apply [--prune]|domains>" >&2
+                echo "usage: mail <login|plan|apply [--prune]|domains|addresses>" >&2
                 exit 2
                 ;;
             esac

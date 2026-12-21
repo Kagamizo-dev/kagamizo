@@ -14,7 +14,7 @@
     entities.mirazo = {
       legalName = "Zachariah";
       kind = "person";
-      vault = "Mirazo-Root";
+      vault = "Mirazo-Prod";
       legal = {
         status = "natural";
         ein = "not-applicable";

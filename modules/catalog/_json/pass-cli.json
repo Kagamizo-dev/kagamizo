@@ -142,6 +142,112 @@
     }
    }
   },
+  "export archive": {
+   "args": [],
+   "options": {
+    "encrypt": {
+     "value": false
+    },
+    "include-attachments": {
+     "value": false
+    },
+    "output": {
+     "value": true
+    },
+    "password-env": {
+     "value": true
+    },
+    "vault-name": {
+     "value": true
+    }
+   }
+  },
+  "folder create": {
+   "args": [],
+   "options": {
+    "name": {
+     "value": true
+    },
+    "parent-id": {
+     "value": true
+    },
+    "share-id": {
+     "value": true
+    },
+    "vault-name": {
+     "value": true
+    }
+   }
+  },
+  "folder delete": {
+   "args": [],
+   "options": {
+    "folder-id": {
+     "value": true
+    },
+    "share-id": {
+     "value": true
+    },
+    "vault-name": {
+     "value": true
+    }
+   }
+  },
+  "folder list": {
+   "args": [],
+   "options": {
+    "output": {
+     "oneOf": [
+      "human",
+      "json"
+     ],
+     "value": true
+    },
+    "parent-id": {
+     "value": true
+    },
+    "share-id": {
+     "value": true
+    },
+    "vault-name": {
+     "value": true
+    }
+   }
+  },
+  "folder move": {
+   "args": [],
+   "options": {
+    "folder-id": {
+     "value": true
+    },
+    "parent-folder-id": {
+     "value": true
+    },
+    "share-id": {
+     "value": true
+    },
+    "vault-name": {
+     "value": true
+    }
+   }
+  },
+  "folder update": {
+   "args": [],
+   "options": {
+    "folder-id": {
+     "value": true
+    },
+    "name": {
+     "value": true
+    },
+    "share-id": {
+     "value": true
+    },
+    "vault-name": {
+     "value": true
+    }
+   }
+  },
   "info": {
    "args": [],
    "options": {
@@ -239,6 +345,56 @@
     }
    }
   },
+  "item attachment list": {
+   "args": [],
+   "options": {
+    "item-id": {
+     "value": true
+    },
+    "item-title": {
+     "value": true
+    },
+    "output": {
+     "oneOf": [
+      "human",
+      "json"
+     ],
+     "value": true
+    },
+    "share-id": {
+     "value": true
+    },
+    "vault-name": {
+     "value": true
+    }
+   }
+  },
+  "item attachment upload": {
+   "args": [],
+   "options": {
+    "concurrency": {
+     "value": true
+    },
+    "file": {
+     "value": true
+    },
+    "item-id": {
+     "value": true
+    },
+    "item-title": {
+     "value": true
+    },
+    "name": {
+     "value": true
+    },
+    "share-id": {
+     "value": true
+    },
+    "vault-name": {
+     "value": true
+    }
+   }
+  },
   "item create credit-card": {
    "args": [],
    "options": {
@@ -249,6 +405,9 @@
      "value": true
     },
     "expiration-date": {
+     "value": true
+    },
+    "folder-id": {
      "value": true
     },
     "from-template": {
@@ -280,6 +439,9 @@
   "item create custom": {
    "args": [],
    "options": {
+    "folder-id": {
+     "value": true
+    },
     "from-template": {
      "value": true
     },
@@ -297,6 +459,9 @@
   "item create identity": {
    "args": [],
    "options": {
+    "folder-id": {
+     "value": true
+    },
     "from-template": {
      "value": true
     },
@@ -315,6 +480,9 @@
    "args": [],
    "options": {
     "email": {
+     "value": true
+    },
+    "folder-id": {
      "value": true
     },
     "from-template": {
@@ -352,6 +520,9 @@
   "item create note": {
    "args": [],
    "options": {
+    "folder-id": {
+     "value": true
+    },
     "from-template": {
      "value": true
     },
@@ -376,6 +547,9 @@
    "args": [],
    "options": {
     "comment": {
+     "value": true
+    },
+    "folder-id": {
      "value": true
     },
     "key-type": {
@@ -403,6 +577,9 @@
   "item create ssh-key import": {
    "args": [],
    "options": {
+    "folder-id": {
+     "value": true
+    },
     "from-private-key": {
      "value": true
     },
@@ -423,6 +600,9 @@
   "item create wifi": {
    "args": [],
    "options": {
+    "folder-id": {
+     "value": true
+    },
     "from-template": {
      "value": true
     },
@@ -561,8 +741,14 @@
     "item-title": {
      "value": true
     },
+    "to-folder-id": {
+     "value": true
+    },
     "to-share-id": {
      "value": true
+    },
+    "to-share-root": {
+     "value": false
     },
     "to-vault-name": {
      "value": true
@@ -573,10 +759,16 @@
    "args": [
     {
      "name": "email",
-     "required": true
+     "required": false
     }
    ],
    "options": {
+    "group-id": {
+     "value": true
+    },
+    "group-name": {
+     "value": true
+    },
     "item-id": {
      "value": true
     },
@@ -665,6 +857,14 @@
     "field": {
      "value": true
     },
+    "field-type": {
+     "oneOf": [
+      "text",
+      "hidden",
+      "totp"
+     ],
+     "value": true
+    },
     "item-id": {
      "value": true
     },
@@ -712,16 +912,8 @@
    }
   },
   "login": {
-   "args": [
-    {
-     "name": "username",
-     "required": false
-    }
-   ],
+   "args": [],
    "options": {
-    "interactive": {
-     "value": false
-    },
     "pat": {
      "value": true
     }
@@ -732,6 +924,30 @@
    "options": {
     "force": {
      "value": false
+    }
+   }
+  },
+  "organization generate-user-report": {
+   "args": [],
+   "options": {
+    "output": {
+     "oneOf": [
+      "human",
+      "json"
+     ],
+     "value": true
+    }
+   }
+  },
+  "organization group list": {
+   "args": [],
+   "options": {
+    "output": {
+     "oneOf": [
+      "human",
+      "json"
+     ],
+     "value": true
     }
    }
   },
@@ -1305,10 +1521,16 @@
    "args": [
     {
      "name": "email",
-     "required": true
+     "required": false
     }
    ],
    "options": {
+    "group-id": {
+     "value": true
+    },
+    "group-name": {
+     "value": true
+    },
     "role": {
      "oneOf": [
       "viewer",

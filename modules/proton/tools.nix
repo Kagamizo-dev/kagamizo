@@ -8,10 +8,10 @@
     let
       pass-cli = pkgs.stdenv.mkDerivation rec {
         pname = "pass-cli";
-        version = "2.4.2";
+        version = "2.8.2";
         src = pkgs.fetchurl {
           url = "https://github.com/protonpass/pass-cli/releases/download/${version}/pass-cli-linux-x86_64";
-          hash = "sha256-QIm99ZgRQKxb7mXS15v5h2dTf1TTMZe3nl+GxjBxSEI=";
+          hash = "sha256-wj3VrLWsvGamoZdBwuPzYIDpScLnU+I+z0ztlbjL5VU=";
         };
         dontUnpack = true;
         nativeBuildInputs = [ pkgs.autoPatchelfHook ];

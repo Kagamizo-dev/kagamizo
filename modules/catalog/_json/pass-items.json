@@ -16,7 +16,7 @@
   "timestamp",
   "totp"
  ],
- "passCli": "2.4.2",
+ "passCli": "2.8.2",
  "types": {
   "alias": {
    "createdBy": "item alias create",
@@ -31,6 +31,7 @@
     "cardholder_name",
     "cvv",
     "expiration_date",
+    "extra_fields",
     "note",
     "number",
     "pin",
@@ -45,6 +46,7 @@
     "totp"
    ],
    "fields": [
+    "extra_fields",
     "note",
     "title"
    ]
@@ -57,6 +59,7 @@
     "country_or_region",
     "county",
     "email",
+    "extra_fields",
     "facebook",
     "first_name",
     "floor",
@@ -90,6 +93,7 @@
   "login": {
    "fields": [
     "email",
+    "extra_fields",
     "password",
     "title",
     "totp_uri",
@@ -99,6 +103,7 @@
   },
   "note": {
    "fields": [
+    "extra_fields",
     "note",
     "title"
    ]
@@ -107,6 +112,7 @@
    "createdBy": "item create ssh-key generate",
    "fields": [
     "comment",
+    "folder_id",
     "key_type",
     "password",
     "title"
@@ -114,6 +120,7 @@
   },
   "wifi": {
    "fields": [
+    "extra_fields",
     "note",
     "password",
     "security",

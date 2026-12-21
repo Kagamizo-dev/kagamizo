@@ -57,7 +57,7 @@ in
         issuer = "automation:bootstrap";
         needs = [ "approve-sign-in" ];
         description = "ci-apply token, minted by bootstrap";
-        item = "cloudflare-token";
+        item = "cloudflare-root-token";
       };
     }
     // state;
@@ -70,7 +70,7 @@ in
         issuer = "automation:bootstrap";
         needs = [ "approve-sign-in" ];
         description = "agent-readonly token, minted by bootstrap";
-        item = "cloudflare-token";
+        item = "cloudflare-root-token";
       };
     }
     // state;

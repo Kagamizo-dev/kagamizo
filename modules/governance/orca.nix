@@ -42,18 +42,7 @@ in
 {
   governance.problems = missing;
 
-  # Home is the entity's sessions vault and nothing else: a Jingzo swarm
-  # cannot open a Kagamizo vault, not even the shared agents one.
-  proton.agents = lib.mapAttrs' (
-    name: a:
-    lib.nameValuePair "swarm-${name}" {
-      vault = config.proton.sessionVaults.${a.serves};
-      expiration = "1m";
-      secret = tokenVar name;
-    }
-  ) cfg.agents;
-
-  # What an entity's swarms run on, in that same vault: their own capped
+  # What an entity's swarms run on: their own capped
   # model key, apart from the fleet's.
   secrets.profiles = lib.mapAttrs' (
     entity: _:

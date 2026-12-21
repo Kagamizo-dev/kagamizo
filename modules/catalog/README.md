@@ -17,8 +17,8 @@ Lean). Generated from `sources.nix`: `nix run .#catalog-readme`.
 | icloudpd | icloud-photos-downloader/icloud_photos_downloader | v1.32.3 (879c561240d9) |
 | mercury | MercuryTechnologies/mercury-cli | v0.11.8 (25cc254e78ed) |
 | mercury-api | MercuryTechnologies/mercury-go, as mercury-cli's go.mod requires | v0.13.11 |
-| pass-cli | pass-cli release binary | 2.4.2 |
-| pass-items | pass-cli's templates, read with a session; app templates as observed | 2.4.2 (app templates: api-credential, Mirazo-Root/Public, an API credential made in the Proton Pass app (2026-10-31)) |
+| pass-cli | pass-cli release binary | 2.8.2 |
+| pass-items | pass-cli's templates, read with a session; app templates as observed | 2.8.2 (app templates: api-credential, Mirazo-Root/Public, an API credential made in the Proton Pass app (2026-10-31)) |
 | public | PublicDotCom/publicdotcom-cli | v1.3.7 (bac3f08ca76a) |
 | pyicloud | timlaing/pyicloud | 2026.10.1 (2d3d137e17cd) |
 | rclone | rclone (nixpkgs) | 1.75.2 |

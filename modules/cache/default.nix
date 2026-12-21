@@ -106,7 +106,7 @@ in
         issuer = "automation:bootstrap";
         needs = [ "approve-sign-in" ];
         description = "cache-push token, minted by bootstrap (R2 write only)";
-        item = "cloudflare-token";
+        item = "cloudflare-root-token";
       };
       R2_ACCESS_KEY_ID = secret {
         kind = "identifier";

@@ -7,7 +7,7 @@
     entities.kagamizo = {
       legalName = "Kagamizo LLC";
       kind = "llc";
-      vault = "Kagamizo-LLC";
+      vault = "Mirazo-Prod";
       # Not formed yet: Northwest files it, ordered through its MCP server
       # (modules/northwest) once its account exists.
       legal = {
