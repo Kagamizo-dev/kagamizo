@@ -100,7 +100,7 @@ func main() {
 }
 
 func run() error {
-	usage := errors.New("usage: proton-mail <login | plan <state> | apply <state> [--prune] | domains | addresses | inventory | label-create NAME [--folder] | archive LABEL [LIMIT] | filters | filter-create NAME SIEVE | sender-scan [LIMIT]>")
+	usage := errors.New("usage: proton-mail <login | plan <state> | apply <state> [--prune] | domains | addresses | inventory | label-create NAME [--folder] | archive LABEL [LIMIT] | filters | filter-create NAME SIEVE | sender-scan [LIMIT] | inbox-purge --domains FILE [--keep FILE] [--apply]>")
 	if len(os.Args) < 2 {
 		return usage
 	}
@@ -174,6 +174,15 @@ func run() error {
 			return err
 		}
 		return json.NewEncoder(os.Stdout).Encode(scan)
+	case "inbox-purge":
+		// inbox-purge --domains FILE [--keep FILE] [--apply] [--limit N]
+		// Delete Inbox messages whose sender domain is in FILE (one per line,
+		// exact or suffix match), except domains in --keep. Prints what it
+		// would delete; --apply deletes. Reads the whole inbox when needed.
+		if err := a.purge(ctx, os.Args[2:]); err != nil {
+			return err
+		}
+		return nil
 	case "filters":
 		fs, err := a.filters(ctx)
 		if err != nil {
@@ -753,6 +762,127 @@ func (a *api) senderScan(ctx context.Context, limit int) (senderScan, error) {
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Count > out[j].Count })
 	return senderScan{Total: total, Scanned: scanned, Domains: out}, nil
+}
+
+// purge implements `inbox-purge`: delete Inbox messages whose sender domain is
+// in the given file (exact or subdomain match), except the keep list. It reads
+// each Inbox metadata page once, collects ids, then deletes in batched,
+// parallel calls (the client chunks and parallelizes DeleteMessage itself).
+func (a *api) purge(ctx context.Context, args []string) error {
+	domainsFile, keepFile, apply, limit := "", "", false, 100000
+	for i := 0; i < len(args); i++ {
+		switch args[i] {
+		case "--domains":
+			i++
+			if i < len(args) {
+				domainsFile = args[i]
+			}
+		case "--keep":
+			i++
+			if i < len(args) {
+				keepFile = args[i]
+			}
+		case "--apply":
+			apply = true
+		case "--limit":
+			i++
+			if i < len(args) {
+				if n, err := strconv.Atoi(args[i]); err == nil {
+					limit = n
+				}
+			}
+		}
+	}
+	if domainsFile == "" {
+		return fmt.Errorf("inbox-purge: --domains FILE is required")
+	}
+	readSet := func(path string) (map[string]bool, error) {
+		out := map[string]bool{}
+		if path == "" {
+			return out, nil
+		}
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			return nil, err
+		}
+		for _, line := range strings.Split(string(raw), "\n") {
+			line = strings.ToLower(strings.TrimSpace(line))
+			if line != "" && !strings.HasPrefix(line, "#") {
+				out[line] = true
+			}
+		}
+		return out, nil
+	}
+	domains, err := readSet(domainsFile)
+	if err != nil {
+		return err
+	}
+	keep, err := readSet(keepFile)
+	if err != nil {
+		return err
+	}
+	// A sender matches when its domain is listed, or a listed domain is a
+	// parent of it (subdomains count).
+	match := func(addr string) bool {
+		d := domainOf(addr)
+		if keep[d] {
+			return false
+		}
+		if domains[d] {
+			return true
+		}
+		parts := strings.Split(d, ".")
+		for i := 1; i+1 < len(parts); i++ {
+			if domains[strings.Join(parts[i:], ".")] {
+				return true
+			}
+		}
+		return false
+	}
+
+	var ids []string
+	scanned := 0
+	for page := 0; scanned < limit; page++ {
+		var res struct {
+			Messages []struct {
+				ID     string
+				Sender struct{ Address string }
+			}
+		}
+		path := fmt.Sprintf("/mail/v4/messages?PageSize=150&Page=%d&LabelID=%s", page, proton.InboxLabel)
+		if err := a.do(ctx, http.MethodGet, path, nil, &res); err != nil {
+			return err
+		}
+		if len(res.Messages) == 0 {
+			break
+		}
+		for _, m := range res.Messages {
+			if match(m.Sender.Address) {
+				ids = append(ids, m.ID)
+			}
+		}
+		scanned += len(res.Messages)
+	}
+	fmt.Fprintf(os.Stderr, "proton-mail: scanned %d inbox messages, %d match the noisy domains\n", scanned, len(ids))
+	if !apply {
+		return nil
+	}
+	// Delete in chunks of 500 so progress is visible and each call is bounded;
+	// DeleteMessage itself also chunks and parallelizes inside.
+	const batch = 500
+	total := 0
+	for i := 0; i < len(ids); i += batch {
+		end := i + batch
+		if end > len(ids) {
+			end = len(ids)
+		}
+		if err := a.c.DeleteMessage(ctx, ids[i:end]...); err != nil {
+			return fmt.Errorf("after %d: %w", total, err)
+		}
+		total += end - i
+		fmt.Fprintf(os.Stderr, "proton-mail: trashed %d/%d\n", total, len(ids))
+	}
+	return nil
 }
 
 // sender is one recent correspondent with the number of inbox messages.
