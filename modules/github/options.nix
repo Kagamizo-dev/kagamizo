@@ -16,7 +16,9 @@ let
     fx = inputs.nix-effects.lib;
   };
   Secret = types.enum (
-    lib.attrNames (removeAttrs config.proton.secretspec.profiles.proton-agents [ "defaults" ])
+    lib.attrNames (
+      removeAttrs (config.proton.secretspec.profiles.proton-agents or { defaults = { }; }) [ "defaults" ]
+    )
   );
 
   repo = types.submodule {

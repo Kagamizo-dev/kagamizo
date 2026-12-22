@@ -40,7 +40,7 @@ in
         secret {
           kind = "api-token";
           issuer = "human:console-credential";
-          description = "Cloudflare account token with Account API Tokens: Edit, for bootstrap";
+          description = "Cloudflare account token holding every permission group the modules use";
           item = "cloudflare-root-token";
           template = "api-credential";
           field = "Secret";
@@ -56,7 +56,7 @@ in
         kind = "api-token";
         issuer = "automation:bootstrap";
         needs = [ "approve-sign-in" ];
-        description = "ci-apply token, minted by bootstrap";
+        description = "Cloudflare account token (the single root token)";
         item = "cloudflare-root-token";
       };
     }
@@ -69,7 +69,7 @@ in
         kind = "api-token";
         issuer = "automation:bootstrap";
         needs = [ "approve-sign-in" ];
-        description = "agent-readonly token, minted by bootstrap";
+        description = "Cloudflare account token (the single root token)";
         item = "cloudflare-root-token";
       };
     }

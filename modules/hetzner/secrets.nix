@@ -18,9 +18,6 @@ in
         item = "hetzner-project-token";
         template = "api-credential";
         field = "Secret";
-      }
-      // {
-        required = false;
       };
   };
 }

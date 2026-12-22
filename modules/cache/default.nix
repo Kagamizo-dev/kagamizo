@@ -105,19 +105,19 @@ in
         kind = "api-token";
         issuer = "automation:bootstrap";
         needs = [ "approve-sign-in" ];
-        description = "cache-push token, minted by bootstrap (R2 write only)";
+        description = "Cloudflare account token (the single root token)";
         item = "cloudflare-root-token";
       };
       R2_ACCESS_KEY_ID = secret {
         kind = "identifier";
         issuer = "automation:bootstrap";
-        description = "The cache-push token's id: R2's S3 access key id";
+        description = "The root token's id: R2's S3 access key id";
         item = "r2-cache-access-key-id";
       };
       R2_SECRET_ACCESS_KEY = secret {
         kind = "api-token";
         issuer = "automation:bootstrap";
-        description = "SHA-256 of the cache-push token: R2's S3 secret access key";
+        description = "SHA-256 of the root token: R2's S3 secret access key";
         item = "r2-cache-secret-access-key";
       };
       NIX_CACHE_SIGNING_KEY = secret {

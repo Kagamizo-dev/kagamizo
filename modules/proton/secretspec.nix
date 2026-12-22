@@ -74,18 +74,20 @@ in
 
     # Yours: the Proton Pass agent tokens `proton apply` creates, kept until
     # they are handed to their consumer (GitHub Actions secrets, Orca).
-    secrets.profiles.proton-agents = {
-      defaults.providers = [ "root" ];
-    }
-    // lib.mapAttrs' (
-      name: a:
-      lib.nameValuePair a.secret (secret {
-        kind = "api-token";
-        issuer = "automation:proton";
-        description = "Proton Pass agent token `${name}`";
-        item = "pass-agent-${name}";
-      })
-    ) config.proton.agents;
+    secrets.profiles = lib.optionalAttrs (config.proton.agents != { }) {
+      proton-agents = {
+        defaults.providers = [ "root" ];
+      }
+      // lib.mapAttrs' (
+        name: a:
+        lib.nameValuePair a.secret (secret {
+          kind = "api-token";
+          issuer = "automation:proton";
+          description = "Proton Pass agent token `${name}`";
+          item = "pass-agent-${name}";
+        })
+      ) config.proton.agents;
+    };
 
     perSystem =
       { pkgs, ... }:

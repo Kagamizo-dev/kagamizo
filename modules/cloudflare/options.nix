@@ -65,6 +65,11 @@ in
       type = types.attrsOf profile;
       default = { };
     };
+    requiredGroups = mkOption {
+      type = types.attrsOf (types.listOf types.str);
+      default = { };
+      description = "Permission group names the single Cloudflare account token must hold, by kind (zone, account).";
+    };
     # Which OAuth scope of the root sign-in covers each permission group a
     # token holds. Cloudflare enforces it: a sign-in can mint only groups
     # its scopes cover ("The OAuth session does not include the scopes

@@ -80,16 +80,6 @@ in
   config = {
     hetzner.host.credentials = {
       # The host's own Proton Pass token, handed over at install.
-      host-token = {
-        from = {
-          vault = vaults.root;
-          item = "pass-agent-kagamizo-host";
-          kind = "note";
-        };
-        to = "install";
-        until = "2027-05-01";
-        why = "jingzo-host signs pass-cli in with it at boot (/var/lib/kagamizo/host-token)";
-      };
       # The migration off iCloud (../migration): the Apple ID's login and
       # its trusted session, until iCloud is emptied and closed.
       apple-mirazo-login = {
@@ -111,7 +101,7 @@ in
           field = "Secret";
         };
         to = "install";
-        until = "2026-11-17";
+        until = "2027-06-30";
         why = "host-console asks Hetzner for jingzo-host's console and screenshots it";
       };
       # icloudpd's and rclone's own trusted sessions (`migrate login`

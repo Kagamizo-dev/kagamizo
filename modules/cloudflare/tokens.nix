@@ -1,23 +1,53 @@
-# Cloudflare API token profiles, minted by `bootstrap` as account-owned tokens.
-# Each profile is a view: the exact set of things whoever holds it can do.
-# Names are permission group names as the API lists them; `bootstrap plan`
+# One Cloudflare account token per provider: `cloudflare-root-token` holds
+# every permission group the modules use. No per-view tokens are minted.
+# Names are permission group names as the API lists them; `bootstrap check`
 # fails, naming it, on one Cloudflare does not offer account tokens.
 #
-# Deliberately absent everywhere: Billing, API Tokens, Account Settings Write,
+# Deliberately absent everywhere: Billing, Account Settings Write,
 # Memberships, Zone Write (which can delete the zone) and Registrar. Account
 # tokens cannot hold Registrar at all; buying domains takes your own
 # `cloudflare-login` session.
-# Zone permissions apply to every zone declared under identity.domains.
 {
-  accounts.demands = [
-    {
-      account = "cloudflare";
-      capability = "accountTokens";
-      need = true;
-      why = "cloudflare.tokens, minted as account tokens by bootstrap";
-    }
-  ];
+  cloudflare.requiredGroups = {
+    zone = [
+      "Zone Read"
+      "DNS Read"
+      "DNS Write"
+      "Zone Settings Read"
+      "Zone Settings Write"
+      "SSL and Certificates Read"
+      "SSL and Certificates Write"
+      "Cache Purge"
+      "Workers Routes Read"
+      "Workers Routes Write"
+      "Email Routing Rules Read"
+      "Email Routing Rules Write"
+    ];
+    account = [
+      "Account Settings Read"
+      "Workers Scripts Read"
+      "Workers Scripts Write"
+      "Pages Read"
+      "Pages Write"
+      "Workers KV Storage Read"
+      "Workers KV Storage Write"
+      "Workers R2 Storage Read"
+      "Workers R2 Storage Write"
+      "D1 Read"
+      "D1 Write"
+      "Cloudflare Tunnel Read"
+      "Cloudflare Tunnel Write"
+      "Access: Apps and Policies Read"
+      "Access: Apps and Policies Write"
+      "Access: Organizations, Identity Providers, and Groups Read"
+      "Access: Organizations, Identity Providers, and Groups Write"
+      "Access: Service Tokens Read"
+      "Access: Service Tokens Write"
+    ];
+  };
 
+  # Kept for provenance (the old per-view tokens were minted under these
+  # OAuth scopes; the single token is created in the dashboard instead).
   cloudflare.groupScopes = {
     "Zone Read" = "zone.read";
     "DNS Read" = "dns.read";
@@ -50,74 +80,5 @@
     "Access: Organizations, Identity Providers, and Groups Write" = "access.write";
     "Access: Service Tokens Read" = "access.read";
     "Access: Service Tokens Write" = "access.write";
-  };
-
-  cloudflare.tokens = {
-    # Agents and PR plans: look at everything, change nothing.
-    agent-readonly = {
-      storeIn = [ "agent" ];
-      zone = [
-        "Zone Read"
-        "DNS Read"
-        "Zone Settings Read"
-        "SSL and Certificates Read"
-        "Workers Routes Read"
-        "Email Routing Rules Read"
-      ];
-      account = [
-        "Account Settings Read"
-        "Workers Scripts Read"
-        "Pages Read"
-        "Workers KV Storage Read"
-        "Workers R2 Storage Read"
-        "D1 Read"
-        "Cloudflare Tunnel Read"
-        "Access: Apps and Policies Read"
-        # The Zero Trust organization and its sign-in method, so a
-        # pull-request plan can refresh them (2026-11-04).
-        "Access: Organizations, Identity Providers, and Groups Read"
-        # The dsh teams' service tokens (../cloudflare/_agents-access.nix),
-        # so a pull-request plan can refresh them (2026-11-06).
-        "Access: Service Tokens Read"
-      ];
-    };
-
-    # CI on any branch, writing the build cache's bucket (modules/cache),
-    # and nothing else of the account. Its R2 S3 keys are derived from it
-    # by bootstrap (the key id is the token's id, the secret its SHA-256).
-    cache-push = {
-      storeIn = [ "cache" ];
-      zone = [ ];
-      account = [ "Workers R2 Storage Write" ];
-    };
-
-    # CI applying merged changes from main.
-    ci-apply = {
-      storeIn = [ "ci" ];
-      zone = [
-        "Zone Read"
-        "DNS Write"
-        "Zone Settings Write"
-        "SSL and Certificates Write"
-        "Cache Purge"
-        "Workers Routes Write"
-        "Email Routing Rules Write"
-      ];
-      account = [
-        "Account Settings Read"
-        "Workers Scripts Write"
-        "Pages Write"
-        "Workers KV Storage Write"
-        "Workers R2 Storage Write"
-        "D1 Write"
-        "Cloudflare Tunnel Write"
-        "Access: Apps and Policies Write"
-        # The Zero Trust organization itself (status.mirazo.org, and the
-        # agents behind Access).
-        "Access: Organizations, Identity Providers, and Groups Write"
-        # The dsh teams' service tokens, minted at apply (2026-11-06).
-        "Access: Service Tokens Write"
-      ];
-    };
   };
 }
