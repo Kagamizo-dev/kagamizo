@@ -3,30 +3,12 @@ name: infra
 # PRs get a plan made with the read-only agent view; merging to main applies
 # it with the ci view. The only GitHub secrets are two Proton Pass agent
 # tokens; everything else is resolved from Proton Pass by secretspec.
+#
+# Disabled on push and PR (2026-12-22): the standing agent tokens are retired,
+# so CI holds no Proton Pass credential. Infra is applied by hand from the
+# owner's session until CI credentials are decided (see the plan).
 on:
-  pull_request:
-    paths:
-      - modules/_lib/**
-      - modules/cloudflare/**
-      - modules/identity/**
-      - modules/github/**
-      - modules/catalog/**
-      - secretspec.toml
-      - flake.nix
-      - flake.lock
-      - .github/workflows/infra.yml
-  push:
-    branches: [main]
-    paths:
-      - modules/_lib/**
-      - modules/cloudflare/**
-      - modules/identity/**
-      - modules/github/**
-      - modules/catalog/**
-      - secretspec.toml
-      - flake.nix
-      - flake.lock
-      - .github/workflows/infra.yml
+  workflow_dispatch:
 
 permissions: {}
 
