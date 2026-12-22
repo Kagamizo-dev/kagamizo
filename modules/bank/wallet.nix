@@ -29,7 +29,6 @@ let
   vaults = lib.unique (
     lib.mapAttrsToList (_: e: e.vault) entities
     ++ lib.attrValues config.proton.infraVaults
-    ++ lib.mapAttrsToList (_: e: "${e.vault}-Sessions") entities
     # A separate entity for now (the owner, 2026-11-08), not yet declared
     # in identity.entities.
     ++ [ "GoFundMe-NonProfit" ]
@@ -205,7 +204,7 @@ let
     };
     mercury-mirazo = {
       type = "login";
-      vault = "Mirazo-Root";
+      vault = "Mirazo-Prod";
       title = "Mercury";
       account = "mercury-mirazo";
       mint = "human:sign-up";
@@ -224,7 +223,7 @@ let
     };
     public-mirazo = {
       type = "login";
-      vault = "Mirazo-Root";
+      vault = "Mirazo-Prod";
       title = "Public";
       account = "public-mirazo";
       mint = "human:sign-up";
@@ -236,7 +235,7 @@ let
     public-api-mirazo = {
       type = "custom";
       template = "api-credential";
-      vault = "Mirazo-Root";
+      vault = "Mirazo-Prod";
       title = "Public";
       fields = [
         "Secret"
@@ -254,7 +253,7 @@ let
     };
     capital-one-mirazo = {
       type = "login";
-      vault = "Mirazo-Root";
+      vault = "Mirazo-Prod";
       title = "CapitalOne";
       account = "capital-one-mirazo";
       mint = "human:sign-up";
@@ -272,7 +271,7 @@ let
     };
     capital-one-venture-x = {
       type = "credit-card";
-      vault = "Mirazo-Root";
+      vault = "Mirazo-Prod";
       title = "Capital One - Venture X";
       account = "capital-one-mirazo";
       mint = "human:mint-card";
@@ -281,7 +280,7 @@ let
     };
     chase-mirazo = {
       type = "login";
-      vault = "Mirazo-Root";
+      vault = "Mirazo-Prod";
       title = "Chase";
       account = "chase-mirazo";
       mint = "human:sign-up";
@@ -295,7 +294,7 @@ let
     };
     credit-one-mirazo = {
       type = "login";
-      vault = "Mirazo-Root";
+      vault = "Mirazo-Prod";
       title = "creditonebank.com";
       account = "credit-one-mirazo";
       mint = "human:sign-up";
@@ -309,7 +308,7 @@ let
     };
     discover-mirazo = {
       type = "login";
-      vault = "Mirazo-Root";
+      vault = "Mirazo-Prod";
       title = "card.discover.com";
       account = "discover-mirazo";
       mint = "human:sign-up";
@@ -322,7 +321,7 @@ let
     };
     experian = {
       type = "login";
-      vault = "Mirazo-Root";
+      vault = "Mirazo-Prod";
       title = "Experian";
       account = "experian";
       mint = "human:sign-up";
@@ -336,7 +335,7 @@ let
     };
     paypal-mirazo = {
       type = "login";
-      vault = "Mirazo-Root";
+      vault = "Mirazo-Prod";
       title = "paypal.com";
       account = "paypal-mirazo";
       mint = "human:sign-up";
@@ -349,7 +348,7 @@ let
     };
     proton = {
       type = "login";
-      vault = "Mirazo-Root";
+      vault = "Mirazo-Prod";
       title = "Proton";
       account = "proton";
       mint = "human:sign-up";
@@ -365,7 +364,7 @@ let
     };
     mirazo-identity = {
       type = "identity";
-      vault = "Mirazo-Root";
+      vault = "Mirazo-Prod";
       title = "ID";
       fields = [
         "full_name"

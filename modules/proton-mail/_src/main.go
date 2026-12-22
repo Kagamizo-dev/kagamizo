@@ -100,7 +100,7 @@ func main() {
 }
 
 func run() error {
-	usage := errors.New("usage: proton-mail <login | plan <state> | apply <state> [--prune] | domains | addresses | inventory | label-create NAME [--folder] | archive LABEL [LIMIT] | filters | filter-create NAME SIEVE>")
+	usage := errors.New("usage: proton-mail <login | plan <state> | apply <state> [--prune] | domains | addresses | inventory | label-create NAME [--folder] | archive LABEL [LIMIT] | filters | filter-create NAME SIEVE | sender-scan [LIMIT]>")
 	if len(os.Args) < 2 {
 		return usage
 	}
@@ -159,6 +159,21 @@ func run() error {
 		n, err := a.archive(ctx, os.Args[2], limit)
 		fmt.Fprintf(os.Stderr, "proton-mail: archived %d messages under %q (Inbox label removed)\n", n, os.Args[2])
 		return err
+	case "sender-scan":
+		// Walk the Inbox metadata pages and aggregate by sender domain and
+		// sender address: the map for "is this an account with a Pass login,
+		// or noise to drop". Read-only.
+		limit := 100000
+		if len(os.Args) > 2 {
+			if n, err := strconv.Atoi(os.Args[2]); err == nil {
+				limit = n
+			}
+		}
+		scan, err := a.senderScan(ctx, limit)
+		if err != nil {
+			return err
+		}
+		return json.NewEncoder(os.Stdout).Encode(scan)
 	case "filters":
 		fs, err := a.filters(ctx)
 		if err != nil {
@@ -536,7 +551,9 @@ func (a *api) createLabel(ctx context.Context, name string, folder bool) (labelI
 
 // archive removes the Inbox label from up to limit messages carrying the named
 // label, so imported mail leaves the inbox while keeping its own label. The
-// named label's set does not change, so paging through it is stable.
+// API caps a page at 150 messages, so pages are read in order (the client
+// multiplexes one connection, so concurrent reads do not help) and the unlabel
+// calls are batched, which is the real saving: one call per batch, not per page.
 func (a *api) archive(ctx context.Context, labelName string, limit int) (int, error) {
 	labels, err := a.labels(ctx)
 	if err != nil {
@@ -552,26 +569,43 @@ func (a *api) archive(ctx context.Context, labelName string, limit int) (int, er
 	if id == "" {
 		return 0, fmt.Errorf("no label or folder named %q", labelName)
 	}
-	total := 0
-	for page := 0; total < limit; page++ {
+
+	const pageSize = 150
+	const batch = 500
+	pages := (limit + pageSize - 1) / pageSize
+	all := make([]string, 0, limit)
+	for p := 0; p < pages && len(all) < limit; p++ {
 		var res struct {
 			Messages []struct{ ID string }
 		}
-		path := fmt.Sprintf("/mail/v4/messages?PageSize=150&Page=%d&LabelID=%s", page, id)
+		path := fmt.Sprintf("/mail/v4/messages?PageSize=%d&Page=%d&LabelID=%s", pageSize, p, id)
 		if err := a.do(ctx, http.MethodGet, path, nil, &res); err != nil {
-			return total, err
+			return 0, err
 		}
 		if len(res.Messages) == 0 {
 			break
 		}
-		ids := make([]string, 0, len(res.Messages))
 		for _, m := range res.Messages {
-			ids = append(ids, m.ID)
+			all = append(all, m.ID)
 		}
-		if err := a.c.UnlabelMessages(ctx, ids, proton.InboxLabel); err != nil {
+	}
+	if len(all) > limit {
+		all = all[:limit]
+	}
+	if len(all) == 0 {
+		return 0, nil
+	}
+
+	total := 0
+	for i := 0; i < len(all); i += batch {
+		end := i + batch
+		if end > len(all) {
+			end = len(all)
+		}
+		if err := a.c.UnlabelMessages(ctx, all[i:end], proton.InboxLabel); err != nil {
 			return total, fmt.Errorf("after %d: %w", total, err)
 		}
-		total += len(ids)
+		total += end - i
 	}
 	return total, nil
 }
@@ -605,6 +639,120 @@ func (a *api) createFilter(ctx context.Context, name, sieve string) (filterInfo,
 		return filterInfo{}, err
 	}
 	return res.Filter, nil
+}
+
+// scanSender is one sender address's footprint in the inbox.
+type scanSender struct {
+	Address string `json:"address"`
+	Name    string `json:"name,omitempty"`
+	Count   int    `json:"count"`
+	Unread  int    `json:"unread"`
+	Replied int    `json:"replied"`
+	First   int64  `json:"first"`
+	Last    int64  `json:"last"`
+}
+
+// scanDomain is one sender domain's footprint, rolled up from its senders.
+type scanDomain struct {
+	Domain  string       `json:"domain"`
+	Count   int          `json:"count"`
+	Unread  int          `json:"unread"`
+	Replied int          `json:"replied"`
+	Senders []scanSender `json:"senders"`
+}
+
+type senderScan struct {
+	Total   int          `json:"total"`
+	Scanned int          `json:"scanned"`
+	Domains []scanDomain `json:"domains"`
+}
+
+func domainOf(addr string) string {
+	if i := strings.LastIndex(addr, "@"); i >= 0 {
+		return strings.ToLower(addr[i+1:])
+	}
+	return ""
+}
+
+// senderScan pages through the inbox's message metadata (subject never read)
+// and aggregates senders by domain: volume, unread, whether the thread was
+// answered, and the date range. Nothing is stored.
+func (a *api) senderScan(ctx context.Context, limit int) (senderScan, error) {
+	byAddr := map[string]*scanSender{}
+	name := map[string]string{}
+	total := 0
+	scanned := 0
+	for page := 0; scanned < limit; page++ {
+		var res struct {
+			Total    int
+			Messages []struct {
+				Sender struct {
+					Address string
+					Name    string
+				}
+				Unread    int `json:"Unread"`
+				IsReplied int `json:"IsReplied"`
+				Time      int64
+			}
+		}
+		path := fmt.Sprintf("/mail/v4/messages?PageSize=150&Page=%d&LabelID=%s", page, proton.InboxLabel)
+		if err := a.do(ctx, http.MethodGet, path, nil, &res); err != nil {
+			return senderScan{}, err
+		}
+		total = res.Total
+		if len(res.Messages) == 0 {
+			break
+		}
+		for _, m := range res.Messages {
+			addr := strings.ToLower(strings.TrimSpace(m.Sender.Address))
+			if addr == "" {
+				continue
+			}
+			s := byAddr[addr]
+			if s == nil {
+				s = &scanSender{Address: addr}
+				byAddr[addr] = s
+			}
+			if name[addr] == "" {
+				name[addr] = m.Sender.Name
+			}
+			s.Count++
+			if m.Unread != 0 {
+				s.Unread++
+			}
+			if m.IsReplied != 0 {
+				s.Replied++
+			}
+			if s.First == 0 || m.Time < s.First {
+				s.First = m.Time
+			}
+			if m.Time > s.Last {
+				s.Last = m.Time
+			}
+		}
+		scanned += len(res.Messages)
+	}
+	byDomain := map[string]*scanDomain{}
+	for addr, s := range byAddr {
+		s.Name = name[addr]
+		d := domainOf(addr)
+		dom := byDomain[d]
+		if dom == nil {
+			dom = &scanDomain{Domain: d}
+			byDomain[d] = dom
+		}
+		dom.Count += s.Count
+		dom.Unread += s.Unread
+		dom.Replied += s.Replied
+		dom.Senders = append(dom.Senders, *s)
+	}
+	out := make([]scanDomain, 0, len(byDomain))
+	for _, d := range byDomain {
+		sort.Slice(d.Senders, func(i, j int) bool { return d.Senders[i].Count > d.Senders[j].Count })
+		out = append(out, *d)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Count > out[j].Count })
+	return senderScan{Total: total, Scanned: scanned, Domains: out}, nil
 }
 
 // sender is one recent correspondent with the number of inbox messages.
