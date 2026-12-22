@@ -55,13 +55,20 @@ in
           export CLOUDFLARE_API_TOKEN="$token"
 
           result() { jq -c '.result // .'; }
+          items() { jq -c 'if type == "array" then . else .result end'; }
           verifyToken() {
             local out
-            if ! out=$(${cli.cf "accounts tokens verify" { }} 2>&1); then
-              echo "bootstrap: the Cloudflare root token is rejected: $(jq -r '.errors[0].message // .' <<<"$out" 2>/dev/null || echo "$out")" >&2
-              exit 1
+            if out=$(${cli.cf "accounts tokens verify" { }} 2>/dev/null); then
+              jq -c '.result // .' <<<"$out"
+              return 0
             fi
-            jq -c '.result // .' <<<"$out"
+            # A user-scoped token (`cfut_`) verifies at the user endpoint.
+            if out=$(${cli.cf "user tokens verify" { }} 2>/dev/null); then
+              jq -c '.result // .' <<<"$out"
+              return 0
+            fi
+            echo "bootstrap: the Cloudflare root token is rejected by both the account and user verify endpoints" >&2
+            exit 1
           }
           tokenId() { jq -r '.id // empty' <<<"$1"; }
 
@@ -69,7 +76,8 @@ in
             check)
               v=$(verifyToken)
               echo "token: $(jq -r '.status // "unknown"' <<<"$v")"
-              groups=$(${cli.cf "accounts tokens permission-groups list" { }} | result)
+              groups=$(${cli.cf "accounts tokens permission-groups list" { }} 2>/dev/null | items || true)
+              [ -n "$groups" ] || groups=$(${cli.cf "user tokens permission-groups list" { }} 2>/dev/null | items || true)
               missing=$(jq -rn --argjson g "$groups" --argjson r "$required" '
                 [$r.zone[], $r.account[]] | unique[] | . as $n
                 | select(($g | any(.name == $n)) | not) | "  \($n)"')
