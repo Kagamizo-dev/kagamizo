@@ -142,14 +142,14 @@ in
                 keep
                 exit "$status"
                 ;;
-              plan | domains | addresses | inventory)
+              plan | domains | addresses | inventory | label-create | archive)
                 PROTON_MAIL_SESSION=$(secretspec get PROTON_MAIL_SESSION --file "$spec" --profile proton-mail --reason "$reason")
                 export PROTON_MAIL_SESSION
                 status=0
                 if [ "$1" = plan ]; then
                   proton-mail plan "$state" 3>"$work/session" || status=$?
                 else
-                  proton-mail "$1" 3>"$work/session" || status=$?
+                  proton-mail "$@" 3>"$work/session" || status=$?
                 fi
                 keep
                 exit "$status"
@@ -163,7 +163,7 @@ in
                 exit "$status"
                 ;;
               *)
-                echo "usage: mail <login|plan|apply [--prune]|domains|addresses|inventory>" >&2
+                echo "usage: mail <login|plan|apply [--prune]|domains|addresses|inventory|label-create NAME|archive LABEL [LIMIT]>" >&2
                 exit 2
                 ;;
             esac

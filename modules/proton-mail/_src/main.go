@@ -32,6 +32,7 @@ import (
 	"os"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/ProtonMail/go-proton-api"
@@ -99,7 +100,7 @@ func main() {
 }
 
 func run() error {
-	usage := errors.New("usage: proton-mail <login | plan <state> | apply <state> [--prune] | domains | addresses | inventory>")
+	usage := errors.New("usage: proton-mail <login | plan <state> | apply <state> [--prune] | domains | addresses | inventory | label-create NAME [--folder] | archive LABEL [LIMIT]>")
 	if len(os.Args) < 2 {
 		return usage
 	}
@@ -136,6 +137,28 @@ func run() error {
 			return err
 		}
 		return json.NewEncoder(os.Stdout).Encode(inv)
+	case "label-create":
+		if len(os.Args) < 3 {
+			return usage
+		}
+		l, err := a.createLabel(ctx, os.Args[2], len(os.Args) > 3 && os.Args[3] == "--folder")
+		if err != nil {
+			return err
+		}
+		return json.NewEncoder(os.Stdout).Encode(l)
+	case "archive":
+		if len(os.Args) < 3 {
+			return usage
+		}
+		limit := 500
+		if len(os.Args) > 3 {
+			if n, err := strconv.Atoi(os.Args[3]); err == nil {
+				limit = n
+			}
+		}
+		n, err := a.archive(ctx, os.Args[2], limit)
+		fmt.Fprintf(os.Stderr, "proton-mail: archived %d messages under %q (Inbox label removed)\n", n, os.Args[2])
+		return err
 	case "plan", "apply":
 		if len(os.Args) < 3 {
 			return usage
@@ -480,6 +503,62 @@ func (a *api) count(ctx context.Context, labelID string, unread bool) (int, erro
 		return 0, err
 	}
 	return res.Total, nil
+}
+
+// createLabel makes one label (or folder) and returns it. Idempotence is the
+// caller's: a duplicate name is Cloudflare's business, not ours.
+func (a *api) createLabel(ctx context.Context, name string, folder bool) (labelInfo, error) {
+	t := proton.LabelTypeLabel
+	if folder {
+		t = proton.LabelTypeFolder
+	}
+	l, err := a.c.CreateLabel(ctx, proton.CreateLabelReq{Name: name, Color: "#8080FF", Type: t})
+	if err != nil {
+		return labelInfo{}, err
+	}
+	return labelInfo{ID: l.ID, Name: l.Name, Type: labelTypeName(int(l.Type))}, nil
+}
+
+// archive removes the Inbox label from up to limit messages carrying the named
+// label, so imported mail leaves the inbox while keeping its own label. The
+// named label's set does not change, so paging through it is stable.
+func (a *api) archive(ctx context.Context, labelName string, limit int) (int, error) {
+	labels, err := a.labels(ctx)
+	if err != nil {
+		return 0, err
+	}
+	id := ""
+	for _, l := range labels {
+		if strings.EqualFold(l.Name, labelName) {
+			id = l.ID
+			break
+		}
+	}
+	if id == "" {
+		return 0, fmt.Errorf("no label or folder named %q", labelName)
+	}
+	total := 0
+	for page := 0; total < limit; page++ {
+		var res struct {
+			Messages []struct{ ID string }
+		}
+		path := fmt.Sprintf("/mail/v4/messages?PageSize=150&Page=%d&LabelID=%s", page, id)
+		if err := a.do(ctx, http.MethodGet, path, nil, &res); err != nil {
+			return total, err
+		}
+		if len(res.Messages) == 0 {
+			break
+		}
+		ids := make([]string, 0, len(res.Messages))
+		for _, m := range res.Messages {
+			ids = append(ids, m.ID)
+		}
+		if err := a.c.UnlabelMessages(ctx, ids, proton.InboxLabel); err != nil {
+			return total, fmt.Errorf("after %d: %w", total, err)
+		}
+		total += len(ids)
+	}
+	return total, nil
 }
 
 // sender is one recent correspondent with the number of inbox messages.
