@@ -19,15 +19,10 @@ jobs:
     - uses: cachix/install-nix-action@2126ae7fc54c9df00dd18f7f18754393182c73cd
       with:
         extra_nix_config: accept-flake-config = true
-    - name: pass-cli 2.4.2 (the flake's)
-      run: nix profile install .#pass-cli && pass-cli --version
     - env:
-        PROTON_PASS_KEY_PROVIDER: fs
-        PROTON_PASS_PERSONAL_ACCESS_TOKEN: ${{ secrets.PROTON_PASS_CACHE_TOKEN }}
-      name: Log in to Proton Pass (cache vault)
-      run: pass-cli login
-    - env:
-        PROTON_PASS_KEY_PROVIDER: fs
+        NIX_CACHE_SIGNING_KEY: ${{ secrets.NIX_CACHE_SIGNING_KEY }}
+        R2_ACCESS_KEY_ID: ${{ secrets.R2_CACHE_ACCESS_KEY_ID }}
+        R2_SECRET_ACCESS_KEY: ${{ secrets.R2_CACHE_SECRET_ACCESS_KEY }}
       name: cache-push
       run: nix run .#cache-push
     - name: Build the Yoga's installer
@@ -36,7 +31,8 @@ jobs:
       run: ./modules/yoga-c940/_scripts/boot-iso.sh installer/iso/yoga-installer.iso
         600 'Reached target.*Multi-User System'
     - env:
-        PROTON_PASS_KEY_PROVIDER: fs
+        R2_ACCESS_KEY_ID: ${{ secrets.R2_CACHE_ACCESS_KEY_ID }}
+        R2_SECRET_ACCESS_KEY: ${{ secrets.R2_CACHE_SECRET_ACCESS_KEY }}
       name: Publish the installer at https://cache.kagamizo.com/images/yoga-installer.iso
       run: nix run .#image-publish -- installer/iso/yoga-installer.iso images/yoga-installer.iso
     - name: perf-measure

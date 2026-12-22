@@ -138,16 +138,11 @@ in
         runner = "linux-x86_64-kvm";
         timeoutMinutes = 180;
         steps = [
-          { passCli = "2.4.2"; }
-          {
-            name = "Log in to Proton Pass (cache vault)";
-            env.PROTON_PASS_PERSONAL_ACCESS_TOKEN.secret = "PROTON_PASS_CACHE_TOKEN";
-            env.PROTON_PASS_KEY_PROVIDER = "fs";
-            run = "pass-cli login";
-          }
           {
             name = "cache-push";
-            env.PROTON_PASS_KEY_PROVIDER = "fs";
+            env.R2_ACCESS_KEY_ID.secret = "R2_CACHE_ACCESS_KEY_ID";
+            env.R2_SECRET_ACCESS_KEY.secret = "R2_CACHE_SECRET_ACCESS_KEY";
+            env.NIX_CACHE_SIGNING_KEY.secret = "NIX_CACHE_SIGNING_KEY";
             run = "nix run .#cache-push";
           }
           # The Yoga's installer (../yoga-c940): built, booted as a stick
@@ -163,7 +158,8 @@ in
           }
           {
             name = "Publish the installer at https://${cfg.host}/images/yoga-installer.iso";
-            env.PROTON_PASS_KEY_PROVIDER = "fs";
+            env.R2_ACCESS_KEY_ID.secret = "R2_CACHE_ACCESS_KEY_ID";
+            env.R2_SECRET_ACCESS_KEY.secret = "R2_CACHE_SECRET_ACCESS_KEY";
             run = "nix run .#image-publish -- installer/iso/yoga-installer.iso images/yoga-installer.iso";
           }
           # The performance records (modules/perf): every target rebuilt
@@ -284,6 +280,11 @@ in
               config.packages.pass-cli
             ];
             text = ''
+              # CI holds the R2 keys and signing key as GitHub secrets and sets
+              # them in the environment; locally they come from Proton Pass.
+              if [ -n "''${R2_ACCESS_KEY_ID:-}" ] && [ -n "''${R2_SECRET_ACCESS_KEY:-}" ] && [ -n "''${NIX_CACHE_SIGNING_KEY:-}" ]; then
+                exec ${lib.getExe pushRun}
+              fi
               export PROTON_PASS_KEY_PROVIDER=''${PROTON_PASS_KEY_PROVIDER:-fs}
               exec secretspec run --file ${spec} --profile cache --reason "cache-push" -- ${lib.getExe pushRun}
             '';
