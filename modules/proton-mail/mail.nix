@@ -65,6 +65,23 @@ in
       default = { };
       description = "Per domain: the mailbox that receives mail sent to undeclared addresses.";
     };
+    labels = mkOption {
+      type = types.attrsOf (types.submodule {
+        options.folder = mkOption { type = types.bool; default = false; };
+      });
+      default = { };
+      description = "Labels (or folders, `folder = true`) declared for the account.";
+    };
+    filters = mkOption {
+      type = types.attrsOf (types.submodule {
+        options = {
+          description = mkOption { type = types.str; default = ""; };
+          sieve = mkOption { type = types.str; };
+        };
+      });
+      default = { };
+      description = "Filters by name: the Sieve each runs and why.";
+    };
   };
 
   config = {
@@ -77,6 +94,39 @@ in
     protonMail.catchAll = lib.mapAttrs (_: _: "automations") (
       lib.filterAttrs (_: d: builtins.elem "automations" d.mailboxes) withMail
     );
+
+    # The account's labels, in the shape `mail label-create` makes them.
+    protonMail.labels = {
+      Admin = { };
+      Billing = { };
+      Legal = { };
+      Dev = { };
+      Research = { };
+      Automations = { };
+      Receipts = { };
+      Newsletters = { };
+    };
+
+    # Filters, as Sieve. Role mail the owner never reads is filed on arrival;
+    # billing mail is kept with the receipts.
+    protonMail.filters = {
+      automations-kagamizo = {
+        description = "automations@kagamizo.com to Automations";
+        sieve = ''require ["fileinto"]; if address :is :all "to" "automations@kagamizo.com" { fileinto "Automations"; }'';
+      };
+      automations-jingzo = {
+        description = "automations@jingzo.org to Automations";
+        sieve = ''require ["fileinto"]; if address :is :all "to" "automations@jingzo.org" { fileinto "Automations"; }'';
+      };
+      automations-mirazo = {
+        description = "automations@mirazo.org to Automations";
+        sieve = ''require ["fileinto"]; if address :is :all "to" "automations@mirazo.org" { fileinto "Automations"; }'';
+      };
+      billing-kagamizo = {
+        description = "billing@kagamizo.com to Receipts";
+        sieve = ''require ["fileinto"]; if address :is :all "to" "billing@kagamizo.com" { fileinto "Receipts"; }'';
+      };
+    };
 
     secrets.profiles.proton-mail = {
       defaults.providers = [ "root" ];
