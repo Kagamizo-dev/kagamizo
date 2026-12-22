@@ -24,6 +24,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -33,6 +34,7 @@ import (
 	"regexp"
 	"sort"
 	"strconv"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -175,6 +177,17 @@ func run() error {
 			return err
 		}
 		return json.NewEncoder(os.Stdout).Encode(scan)
+	case "attachment-get":
+		// attachment-get MESSAGE_ID OUTDIR — download and decrypt every
+		// attachment of a message into OUTDIR (mode 0600), printing the file
+		// names and sizes. The keyring is the unlocked user keyring.
+		if len(os.Args) < 4 {
+			return usage
+		}
+		if err := a.attachmentGet(ctx, os.Args[2], os.Args[3]); err != nil {
+			return err
+		}
+		return nil
 	case "find-messages":
 		// find-messages QUERY [LIMIT] — scan message metadata (all mail) for
 		// subject or sender containing QUERY (case-insensitive), print id,
@@ -321,6 +334,7 @@ type api struct {
 	uid    string
 	access string
 	userKR *crypto.KeyRing
+	keyPass []byte
 	user   proton.User
 }
 
@@ -344,7 +358,7 @@ func resume(ctx context.Context, m *proton.Manager) (*api, error) {
 	if err != nil {
 		return nil, fmt.Errorf("unlocking the account keys: %w", err)
 	}
-	return &api{c: c, uid: auth.UID, access: auth.AccessToken, userKR: kr, user: u}, nil
+	return &api{c: c, uid: auth.UID, access: auth.AccessToken, userKR: kr, user: u, keyPass: s.KeyPass}, nil
 }
 
 // do calls a route go-proton-api does not wrap, with the session's tokens.
@@ -778,6 +792,81 @@ func (a *api) senderScan(ctx context.Context, limit int) (senderScan, error) {
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Count > out[j].Count })
 	return senderScan{Total: total, Scanned: scanned, Domains: out}, nil
+}
+
+// addressKRings unlocks the user ring and every address ring together — the
+// library's Unlock handles address keys that are unlocked by passphrase or by
+// a token encrypted to the user key.
+func (a *api) addressKRings(ctx context.Context) ([]*crypto.KeyRing, error) {
+	ads, err := a.c.GetAddresses(ctx)
+	if err != nil {
+		return nil, err
+	}
+	_, addrKRs, err := proton.Unlock(a.user, ads, a.keyPass, nil)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]*crypto.KeyRing, 0, len(addrKRs))
+	for _, kr := range addrKRs {
+		out = append(out, kr)
+	}
+	return out, nil
+}
+
+// attachmentGet downloads and decrypts each attachment of a message into
+// outdir (0600), printing its name and size. The attachments are PGP split
+// messages: KeyPackets plus the downloaded ciphertext, decrypted with the
+// receiving address's keyring (the user ring as a fallback).
+func (a *api) attachmentGet(ctx context.Context, messageID, outdir string) error {
+	msg, err := a.c.GetMessage(ctx, messageID)
+	if err != nil {
+		return err
+	}
+	if len(msg.Attachments) == 0 {
+		return fmt.Errorf("message %s has no attachments", messageID)
+	}
+	if err := os.MkdirAll(outdir, 0o700); err != nil {
+		return err
+	}
+	rings, err := a.addressKRings(ctx)
+	if err != nil {
+		return err
+	}
+	rings = append([]*crypto.KeyRing{a.userKR}, rings...)
+	for _, att := range msg.Attachments {
+		data, err := a.c.GetAttachment(ctx, att.ID)
+		if err != nil {
+			return fmt.Errorf("%s: %w", att.Name, err)
+		}
+		kps, err := base64.StdEncoding.DecodeString(att.KeyPackets)
+		if err != nil {
+			return fmt.Errorf("%s: key packets: %w", att.Name, err)
+		}
+		pgpMsg := crypto.NewPGPSplitMessage(kps, data).GetPGPMessage()
+		var dec *crypto.PlainMessage
+		var lastErr error
+		for _, kr := range rings {
+			d, derr := kr.Decrypt(pgpMsg, nil, crypto.GetUnixTime())
+			if derr == nil {
+				dec = d
+				break
+			}
+			lastErr = derr
+		}
+		if dec == nil {
+			return fmt.Errorf("%s: decrypt: %w", att.Name, lastErr)
+		}
+		name := filepath.Base(att.Name)
+		if name == "." || name == ".." || name == "" {
+			name = "attachment"
+		}
+		path := filepath.Join(outdir, name)
+		if err := os.WriteFile(path, dec.GetBinary(), 0o600); err != nil {
+			return err
+		}
+		fmt.Printf("%s\t%d bytes\n", path, len(dec.GetBinary()))
+	}
+	return nil
 }
 
 // findMessages scans message metadata (all mail) for a query in the subject
