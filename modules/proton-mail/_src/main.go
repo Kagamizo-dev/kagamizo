@@ -100,7 +100,7 @@ func main() {
 }
 
 func run() error {
-	usage := errors.New("usage: proton-mail <login | plan <state> | apply <state> [--prune] | domains | addresses | inventory | label-create NAME [--folder] | archive LABEL [LIMIT]>")
+	usage := errors.New("usage: proton-mail <login | plan <state> | apply <state> [--prune] | domains | addresses | inventory | label-create NAME [--folder] | archive LABEL [LIMIT] | filters | filter-create NAME SIEVE>")
 	if len(os.Args) < 2 {
 		return usage
 	}
@@ -159,6 +159,21 @@ func run() error {
 		n, err := a.archive(ctx, os.Args[2], limit)
 		fmt.Fprintf(os.Stderr, "proton-mail: archived %d messages under %q (Inbox label removed)\n", n, os.Args[2])
 		return err
+	case "filters":
+		fs, err := a.filters(ctx)
+		if err != nil {
+			return err
+		}
+		return json.NewEncoder(os.Stdout).Encode(fs)
+	case "filter-create":
+		if len(os.Args) < 4 {
+			return usage
+		}
+		f, err := a.createFilter(ctx, os.Args[2], os.Args[3])
+		if err != nil {
+			return err
+		}
+		return json.NewEncoder(os.Stdout).Encode(f)
 	case "plan", "apply":
 		if len(os.Args) < 3 {
 			return usage
@@ -559,6 +574,37 @@ func (a *api) archive(ctx context.Context, labelName string, limit int) (int, er
 		total += len(ids)
 	}
 	return total, nil
+}
+
+// filterInfo is one Proton filter (a Sieve script).
+type filterInfo struct {
+	ID     string `json:"id"`
+	Name   string `json:"name"`
+	Status int    `json:"status"`
+}
+
+func (a *api) filters(ctx context.Context) ([]filterInfo, error) {
+	var res struct{ Filters []filterInfo }
+	if err := a.do(ctx, http.MethodGet, "/mail/v4/filters", nil, &res); err != nil {
+		return nil, err
+	}
+	return res.Filters, nil
+}
+
+// createFilter makes one enabled, lowest-priority filter from a Sieve script.
+func (a *api) createFilter(ctx context.Context, name, sieve string) (filterInfo, error) {
+	var res struct{ Filter filterInfo }
+	body := map[string]any{
+		"Name":        name,
+		"Description": "declared by modules/proton-mail",
+		"Sieve":       sieve,
+		"Status":      1,
+		"Priority":    1,
+	}
+	if err := a.do(ctx, http.MethodPost, "/mail/v4/filters", body, &res); err != nil {
+		return filterInfo{}, err
+	}
+	return res.Filter, nil
 }
 
 // sender is one recent correspondent with the number of inbox messages.
