@@ -99,7 +99,7 @@ func main() {
 }
 
 func run() error {
-	usage := errors.New("usage: proton-mail <login | plan <state> | apply <state> [--prune] | domains | addresses>")
+	usage := errors.New("usage: proton-mail <login | plan <state> | apply <state> [--prune] | domains | addresses | inventory>")
 	if len(os.Args) < 2 {
 		return usage
 	}
@@ -130,6 +130,12 @@ func run() error {
 			return err
 		}
 		return json.NewEncoder(os.Stdout).Encode(ads)
+	case "inventory":
+		inv, err := a.inventory(ctx, 25)
+		if err != nil {
+			return err
+		}
+		return json.NewEncoder(os.Stdout).Encode(inv)
 	case "plan", "apply":
 		if len(os.Args) < 3 {
 			return usage
@@ -382,6 +388,173 @@ func (a *api) addresses(ctx context.Context) ([]address, error) {
 		return out[i].Email < out[j].Email
 	})
 	return out, nil
+}
+
+// --- inventory (read-only) ------------------------------------------------
+
+// labelInfo is one Proton label or folder with its live counts.
+type labelInfo struct {
+	ID       string   `json:"id"`
+	Name     string   `json:"name"`
+	Type     string   `json:"type"`
+	ParentID string   `json:"parentId,omitempty"`
+	Path     []string `json:"path,omitempty"`
+	Total    int      `json:"total"`
+	Unread   int      `json:"unread"`
+}
+
+func labelTypeName(t int) string {
+	switch t {
+	case 1:
+		return "label"
+	case 2:
+		return "contact-group"
+	case 3:
+		return "folder"
+	case 4:
+		return "system"
+	default:
+		return "unknown"
+	}
+}
+
+func (a *api) labels(ctx context.Context) ([]labelInfo, error) {
+	type rawLabel struct {
+		ID       string
+		Name     string
+		Type     int
+		Path     string
+		ParentID string
+		Total    int
+		Unread   int
+	}
+	out := make([]labelInfo, 0)
+	// 1 = labels, 3 = folders, 4 = system labels; each is its own call.
+	for _, t := range []int{1, 3, 4} {
+		var res struct{ Labels []rawLabel }
+		if err := a.do(ctx, http.MethodGet, fmt.Sprintf("/core/v4/labels?Type=%d", t), nil, &res); err != nil {
+			return nil, err
+		}
+		for _, l := range res.Labels {
+			var path []string
+			if l.Path != "" {
+				path = strings.Split(l.Path, "/")
+			}
+			out = append(out, labelInfo{
+				ID:       l.ID,
+				Name:     l.Name,
+				Type:     labelTypeName(l.Type),
+				ParentID: l.ParentID,
+				Path:     path,
+				Total:    l.Total,
+				Unread:   l.Unread,
+			})
+		}
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Type != out[j].Type {
+			return out[i].Type < out[j].Type
+		}
+		return out[i].Name < out[j].Name
+	})
+	// The labels endpoint carries no counts; ask the message index per label.
+	for i := range out {
+		if n, err := a.count(ctx, out[i].ID, false); err == nil {
+			out[i].Total = n
+		}
+		if n, err := a.count(ctx, out[i].ID, true); err == nil {
+			out[i].Unread = n
+		}
+	}
+	return out, nil
+}
+
+// count is the number of messages under a label (unread only when unread).
+func (a *api) count(ctx context.Context, labelID string, unread bool) (int, error) {
+	var res struct{ Total int }
+	path := fmt.Sprintf("/mail/v4/messages?PageSize=1&LabelID=%s", labelID)
+	if unread {
+		path += "&Unread=1"
+	}
+	if err := a.do(ctx, http.MethodGet, path, nil, &res); err != nil {
+		return 0, err
+	}
+	return res.Total, nil
+}
+
+// sender is one recent correspondent with the number of inbox messages.
+type sender struct {
+	Address string `json:"address"`
+	Name    string `json:"name,omitempty"`
+	Count   int    `json:"count"`
+}
+
+func (a *api) senders(ctx context.Context, limit int) ([]sender, int, error) {
+	var res struct {
+		Total    int
+		Messages []struct {
+			Sender struct {
+				Address string
+				Name    string
+			}
+		}
+	}
+	path := fmt.Sprintf("/mail/v4/messages?PageSize=%d&LabelID=%s", limit, proton.InboxLabel)
+	if err := a.do(ctx, http.MethodGet, path, nil, &res); err != nil {
+		return nil, 0, err
+	}
+	counts := map[string]int{}
+	names := map[string]string{}
+	for _, m := range res.Messages {
+		addr := strings.ToLower(strings.TrimSpace(m.Sender.Address))
+		if addr == "" {
+			continue
+		}
+		counts[addr]++
+		if names[addr] == "" {
+			names[addr] = m.Sender.Name
+		}
+	}
+	out := make([]sender, 0, len(counts))
+	for addr, n := range counts {
+		out = append(out, sender{Address: addr, Name: names[addr], Count: n})
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Count != out[j].Count {
+			return out[i].Count > out[j].Count
+		}
+		return out[i].Address < out[j].Address
+	})
+	return out, res.Total, nil
+}
+
+// inventory is the read-only picture of the account's mail: every mailbox,
+// every label and folder with its counts, and the busiest recent inbox
+// correspondents. It changes nothing.
+type inventory struct {
+	Mailboxes  []address   `json:"mailboxes"`
+	Labels     []labelInfo `json:"labels"`
+	InboxTotal int         `json:"inboxTotal"`
+	Senders    []sender    `json:"senders"`
+}
+
+func (a *api) inventory(ctx context.Context, top int) (inventory, error) {
+	mailboxes, err := a.addresses(ctx)
+	if err != nil {
+		return inventory{}, err
+	}
+	labels, err := a.labels(ctx)
+	if err != nil {
+		return inventory{}, err
+	}
+	senders, total, err := a.senders(ctx, 150)
+	if err != nil {
+		return inventory{}, err
+	}
+	if top > 0 && len(senders) > top {
+		senders = senders[:top]
+	}
+	return inventory{Mailboxes: mailboxes, Labels: labels, InboxTotal: total, Senders: senders}, nil
 }
 
 func (a *api) refresh(ctx context.Context, id string) (domain, error) {
