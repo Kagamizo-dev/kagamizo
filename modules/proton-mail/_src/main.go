@@ -34,6 +34,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/ProtonMail/go-proton-api"
 	"github.com/ProtonMail/gopenpgp/v2/crypto"
@@ -100,7 +101,7 @@ func main() {
 }
 
 func run() error {
-	usage := errors.New("usage: proton-mail <login | plan <state> | apply <state> [--prune] | domains | addresses | inventory | label-create NAME [--folder] | archive LABEL [LIMIT] | filters | filter-create NAME SIEVE | sender-scan [LIMIT] | inbox-purge --domains FILE [--keep FILE] [--apply]>")
+	usage := errors.New("usage: proton-mail <login | plan <state> | apply <state> [--prune] | domains | addresses | inventory | label-create NAME [--folder] | archive LABEL [LIMIT] | filters | filter-create NAME SIEVE | sender-scan [LIMIT] | find-messages QUERY [LIMIT] | inbox-purge --domains FILE [--keep FILE] [--apply]>")
 	if len(os.Args) < 2 {
 		return usage
 	}
@@ -174,6 +175,21 @@ func run() error {
 			return err
 		}
 		return json.NewEncoder(os.Stdout).Encode(scan)
+	case "find-messages":
+		// find-messages QUERY [LIMIT] — scan message metadata (all mail) for
+		// subject or sender containing QUERY (case-insensitive), print id,
+		// date, sender, subject, attachments. Read-only.
+		if len(os.Args) < 3 {
+			return usage
+		}
+		q := os.Args[2]
+		limit := 200000
+		if len(os.Args) > 3 {
+			if n, err := strconv.Atoi(os.Args[3]); err == nil {
+				limit = n
+			}
+		}
+		return a.findMessages(ctx, q, limit)
 	case "inbox-purge":
 		// inbox-purge --domains FILE [--keep FILE] [--apply] [--limit N]
 		// Delete Inbox messages whose sender domain is in FILE (one per line,
@@ -762,6 +778,63 @@ func (a *api) senderScan(ctx context.Context, limit int) (senderScan, error) {
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Count > out[j].Count })
 	return senderScan{Total: total, Scanned: scanned, Domains: out}, nil
+}
+
+// findMessages scans message metadata (all mail) for a query in the subject
+// or sender, printing matches. It does not read bodies or attachments.
+func (a *api) findMessages(ctx context.Context, query string, limit int) error {
+	q := strings.ToLower(query)
+	enc := json.NewEncoder(os.Stdout)
+	scanned := 0
+	for page := 0; scanned < limit; page++ {
+		var res struct {
+			Messages []struct {
+				ID       string
+				Subject  string
+				Sender   struct{ Address, Name string }
+				Time     int64
+				Unread   int
+				NumAttachments int
+			}
+		}
+		path := fmt.Sprintf("/mail/v4/messages?PageSize=150&Page=%d&LabelID=%s", page, proton.AllMailLabel)
+		// The list endpoint takes Page, PageSize and LabelID on the query
+		// string; fields come back as metadata. The API answers "ID" sort.
+		path += "&Sort=ID&Desc=1"
+		if err := a.do(ctx, http.MethodGet, path, nil, &res); err != nil {
+			// Fall back to the POST style the client uses (X-HTTP-Method-Override).
+			var raw json.RawMessage
+			err2 := a.do(ctx, http.MethodPost, "/mail/v4/messages?LabelID="+proton.AllMailLabel+"&PageSize=150&Page="+strconv.Itoa(page), nil, &raw)
+			if err2 != nil {
+				return err
+			}
+			if uerr := json.Unmarshal(raw, &res); uerr != nil {
+				return err
+			}
+		}
+		if len(res.Messages) == 0 {
+			break
+		}
+		for _, m := range res.Messages {
+			s := strings.ToLower(m.Subject)
+			addr := strings.ToLower(m.Sender.Address)
+			name := strings.ToLower(m.Sender.Name)
+			if strings.Contains(s, q) || strings.Contains(addr, q) || strings.Contains(name, q) {
+				_ = enc.Encode(map[string]any{
+					"id":          m.ID,
+					"date":        time.Unix(m.Time, 0).UTC().Format("2006-01-02"),
+					"sender":      m.Sender.Address,
+					"senderName":  m.Sender.Name,
+					"subject":     m.Subject,
+					"unread":      m.Unread != 0,
+					"attachments": m.NumAttachments,
+				})
+			}
+		}
+		scanned += len(res.Messages)
+	}
+	fmt.Fprintf(os.Stderr, "proton-mail: scanned %d messages\n", scanned)
+	return nil
 }
 
 // purge implements `inbox-purge`: delete Inbox messages whose sender domain is
