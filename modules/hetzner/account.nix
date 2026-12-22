@@ -44,6 +44,7 @@
       };
       owner = "jingzo";
       status = "active";
+      login.item = "Hetzner";
       signup = {
         url = "https://accounts.hetzner.com/signUp";
         handle = "jingzo";
