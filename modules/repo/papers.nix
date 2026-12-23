@@ -64,7 +64,7 @@ in
 {
   options.repo.papers.baseline = lib.mkOption {
     type = lib.types.ints.unsigned;
-    default = 59;
+    default = 47;
     description = "The most modules without a paper allowed; may only fall.";
   };
 

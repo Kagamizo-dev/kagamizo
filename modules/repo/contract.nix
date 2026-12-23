@@ -43,7 +43,7 @@ in
     };
     default = {
       libraryMissing = 5;
-      checkMissing = 29;
+      checkMissing = 18;
     };
     description = "The module contract's ratchet (typed in Nix).";
   };
