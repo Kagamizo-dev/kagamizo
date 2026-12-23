@@ -182,7 +182,7 @@ let
   own = {
     mercury-jingzo = {
       type = "login";
-      vault = "Jingzo-LLC";
+      vault = "Mirazo-Prod";
       title = "Mercury";
       account = "mercury-jingzo";
       mint = "human:sign-up";
