@@ -143,7 +143,11 @@ and no inline code of any language inside a Nix string; upstream software we
 pin is wrapped by the least Nix that runs it (the owner's rule, 2026-11-05).
 `checks.languages` and the pre-commit hook (`lang-scan`) hold every file to
 it, and `checks.languages-ratchet` has Lean prove the dated, owned exceptions
-in `modules/repo/_json/language-exceptions.json` only ever shrink.
+(typed in `modules/repo/exceptions.nix`, `repo.languages.exceptions`) only
+ever shrink. The framework has no hand-edited JSON: the language policy and
+baselines, the paper baseline, the module-contract baseline and the path
+baseline are typed Nix options in `modules/repo`, rendered into the Lean
+facts the kernel decides.
 
 Every module justifies its existence in a paper written as Lean,
 `modules/<m>/_lean/Paper.lean`, which replaces its README: purpose, full
