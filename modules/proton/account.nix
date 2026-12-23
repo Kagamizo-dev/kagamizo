@@ -36,7 +36,8 @@
           value = true;
           source = "https://proton.me/support/protonmail-bridge-install";
         };
-        # Personal access and agent tokens, which pass-cli and secretspec use.
+        # Personal access tokens (short-lived, item-scoped PATs), which
+        # pass-cli and secretspec use.
         passAccessTokens = {
           value = true;
           source = "https://proton.me/support/pass-access-tokens";
@@ -56,7 +57,7 @@
       status = "active";
       # Proton signs in with any address of the account, the domain's too.
       login = {
-        item = "Proton";
+        item = "Proton-Root";
         email = "zach@mirazo.org";
       };
     };
