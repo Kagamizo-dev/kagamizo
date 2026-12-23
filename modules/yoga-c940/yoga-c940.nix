@@ -44,6 +44,8 @@ let
       ++ (with self.nixosModules; [
         tools
         tmux
+        steam
+        minecraft
       ]);
     };
   # The installer stick's own part (./_stick.nix), for the ISO and the test.
@@ -92,6 +94,8 @@ in
         desktop
         welcome
         setup
+        steam
+        minecraft
       ]);
     };
 

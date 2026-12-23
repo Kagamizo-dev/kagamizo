@@ -1,0 +1,18 @@
+[package]
+name = "media-gen"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+# Same two dependencies as ../media, on purpose: ./Cargo.lock is that crate's
+# lock with one package renamed, so nothing new is fetched at build.
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[[bin]]
+name = "media-gen"
+path = "src/bin/media-gen.rs"
+
+[profile.release]
+strip = true

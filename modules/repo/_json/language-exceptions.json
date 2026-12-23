@@ -736,13 +736,6 @@
     "replacedBy": "its inline code moved into a Rust crate the Nix calls",
     "until": "2027-01-31"
   },
-  "modules/tmux/_nixos.nix": {
-    "language": "nix-inline",
-    "markers": 1,
-    "owner": "upkeep",
-    "replacedBy": "its inline code moved into a Rust crate the Nix calls",
-    "until": "2027-01-31"
-  },
   "modules/tokens/default.nix": {
     "language": "nix-inline",
     "markers": 1,

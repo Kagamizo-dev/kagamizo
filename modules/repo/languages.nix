@@ -15,13 +15,20 @@
 #
 #   checks.languages          lang-scan over the tree: every file is code,
 #                             data or an exception, and no Nix file carries
-#                             more inline code than its exception records
+#                             more inline code than its exception records; the
+#                             managed module index in README.md and AGENTS.md
+#                             matches modules/, out/ is absent, and every raw
+#                             filesystem path is declared (../repo/paths.nix)
 #   checks.languages-ratchet  Lean (./_lean/Languages.lean): every exception
 #                             is owned by a declared team and dated, and the
 #                             exceptions and their markers never exceed the
 #                             baseline (./_json/language-baseline.json)
-#   lang-scan install-hook    the same binary as .git/hooks/pre-commit: the
-#                             tree check, then nixfmt on the staged Nix files
+#   lang-scan install-hook    the same binary as .git/hooks/pre-commit: it
+#                             syncs README.md and AGENTS.md, checks the tree
+#                             and staged hygiene (no out/, target/, generated
+#                             files or conflict markers), then nixfmt on the
+#                             staged Nix files; with commit-lint built beside
+#                             it, it installs the commit-msg hook too
 #
 # Closing an exception: rewrite the file in Rust (or move its inline code
 # into a crate), delete its entry, and lower the baseline by what it held.
@@ -163,6 +170,8 @@ in
           cargoLock.lockFile = ./_languages/Cargo.lock;
           LANG_SCAN_POLICY = policyFile;
           LANG_SCAN_NIXFMT = lib.getExe pkgs.nixfmt;
+          LANG_SCAN_COMMIT_LINT = lib.getExe config.packages.commit-lint;
+          LANG_SCAN_PATHS = "${config.packages.paths-policy}";
           doCheck = true;
           meta.mainProgram = "lang-scan";
         };

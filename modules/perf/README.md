@@ -39,6 +39,7 @@ tolerance; a slower build fails. Rendered by `nix run .#perf-readme`.
 | research | `research-papers` | build | none yet | none yet | 10% | Lean deciding every paper's facts allowed, then Pandoc and Typst renders scanned for the denylist; moves with the prose and the Lean files' size |
 | statestore | `statestore-build` | build | none yet | none yet | 10% | cargo build --release of the Proton Pass state backend (std-only HTTP, serde, sha2); moves with the dependency set |
 | statestore | `statestore-lean` | build | none yet | none yet | 10% | Lean checking the write protocol's safety and liveness and chunking's proofs (induction, no decide); moves with the proofs' tactic search |
+| steam | `steam-vm-boot` | runtime | none yet | none yet | 25% | The Rust launcher boots the optimized Steam profile VM headless (direct kernel boot, KVM, root in RAM, host store over 9p, no guest agent), watches the serial log for graphical.target and prints milliseconds; moves with enabled services, 9p store mounting, kernel params and VM memory/cores |
 | tokens | `tokens-graph` | build | none yet | none yet | 10% | Lean deciding the credential graph (every child's scope within its parent's, by List.contains); moves with nodes × scope sizes |
 | trading | `trading-risk` | build | none yet | none yet | 10% | Lean proving what admissible guarantees (omega over Nat) and deciding the declared limits sane |
 | trading | `trading-stages` | build | none yet | none yet | 10% | Lean deciding every strategy's stage carries its evidence |

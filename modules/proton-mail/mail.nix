@@ -66,19 +66,29 @@ in
       description = "Per domain: the mailbox that receives mail sent to undeclared addresses.";
     };
     labels = mkOption {
-      type = types.attrsOf (types.submodule {
-        options.folder = mkOption { type = types.bool; default = false; };
-      });
+      type = types.attrsOf (
+        types.submodule {
+          options.folder = mkOption {
+            type = types.bool;
+            default = false;
+          };
+        }
+      );
       default = { };
       description = "Labels (or folders, `folder = true`) declared for the account.";
     };
     filters = mkOption {
-      type = types.attrsOf (types.submodule {
-        options = {
-          description = mkOption { type = types.str; default = ""; };
-          sieve = mkOption { type = types.str; };
-        };
-      });
+      type = types.attrsOf (
+        types.submodule {
+          options = {
+            description = mkOption {
+              type = types.str;
+              default = "";
+            };
+            sieve = mkOption { type = types.str; };
+          };
+        }
+      );
       default = { };
       description = "Filters by name: the Sieve each runs and why.";
     };

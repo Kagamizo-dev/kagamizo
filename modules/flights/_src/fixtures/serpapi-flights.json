@@ -1,0 +1,104 @@
+{
+  "search_metadata": {
+    "status": "Success",
+    "engine": "google_flights",
+    "note": "shape transcribed from the documented response, not a capture: it needs SERPAPI_KEY"
+  },
+  "best_flights": [
+    {
+      "flights": [
+        {
+          "departure_airport": {
+            "name": "Istanbul Airport",
+            "id": "IST",
+            "time": "2027-01-14 08:15"
+          },
+          "arrival_airport": {
+            "name": "Queen Alia International",
+            "id": "AMM",
+            "time": "2027-01-14 10:55"
+          },
+          "duration": 160,
+          "airline": "Royal Jordanian",
+          "flight_number": "RJ 168",
+          "travel_class": "Economy"
+        }
+      ],
+      "layovers": [],
+      "total_duration": 160,
+      "price": 178,
+      "type": "One way"
+    },
+    {
+      "flights": [
+        {
+          "departure_airport": {
+            "name": "Istanbul Airport",
+            "id": "IST",
+            "time": "2027-01-14 06:40"
+          },
+          "arrival_airport": {
+            "name": "Queen Alia International",
+            "id": "AMM",
+            "time": "2027-01-14 09:15"
+          },
+          "duration": 155,
+          "airline": "Turkish Airlines",
+          "flight_number": "TK 812",
+          "travel_class": "Economy"
+        }
+      ],
+      "layovers": [],
+      "total_duration": 155,
+      "price": 196,
+      "type": "One way"
+    }
+  ],
+  "other_flights": [
+    {
+      "flights": [
+        {
+          "departure_airport": {
+            "name": "Istanbul Airport",
+            "id": "IST",
+            "time": "2027-01-14 01:20"
+          },
+          "arrival_airport": {
+            "name": "Dubai International",
+            "id": "DXB",
+            "time": "2027-01-14 06:45"
+          },
+          "duration": 265,
+          "airline": "flydubai",
+          "flight_number": "FZ 754",
+          "travel_class": "Economy"
+        },
+        {
+          "departure_airport": {
+            "name": "Dubai International",
+            "id": "DXB",
+            "time": "2027-01-14 08:20"
+          },
+          "arrival_airport": {
+            "name": "Queen Alia International",
+            "id": "AMM",
+            "time": "2027-01-14 10:10"
+          },
+          "duration": 110,
+          "airline": "Royal Jordanian",
+          "flight_number": "RJ 615",
+          "travel_class": "Economy"
+        }
+      ],
+      "layovers": [
+        {
+          "duration": 95,
+          "name": "Dubai International"
+        }
+      ],
+      "total_duration": 520,
+      "price": 132,
+      "type": "One way"
+    }
+  ]
+}

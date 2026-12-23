@@ -1,0 +1,34 @@
+[package]
+name = "steam-profile"
+version = "0.1.0"
+edition = "2021"
+description = "Launcher and boot benchmark for the optimized Steam NixOS VM"
+license = "MIT"
+
+# No dependencies: the QEMU launcher, its configuration and the boot-marker
+# reader are all here, so the crate builds offline with nothing in the supply
+# chain.
+[dependencies]
+
+[lib]
+name = "steam_profile"
+path = "src/lib.rs"
+
+[[bin]]
+name = "steam-vm"
+path = "src/bin/steam-vm.rs"
+
+[[bin]]
+name = "steam-vm-boot"
+path = "src/bin/steam-vm-boot.rs"
+
+[[bin]]
+name = "steam-session"
+path = "src/bin/steam-session.rs"
+
+[[bin]]
+name = "steam"
+path = "src/bin/steam.rs"
+
+[profile.release]
+strip = true

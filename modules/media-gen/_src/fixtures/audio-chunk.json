@@ -1,0 +1,1 @@
+{"id":"gen-1797785901-hijQ8CgWTrr5MoYLZiVH","object":"chat.completion.chunk","created":1797785901,"model":"google/lyria-3-clip-preview","provider":"Google AI Studio","choices":[{"index":0,"delta":{"content":"","role":"assistant","audio":{"data":"<995072 chars of base64, elided>"}},"finish_reason":null,"native_finish_reason":null}]}

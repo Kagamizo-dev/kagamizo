@@ -1,0 +1,155 @@
+{
+  "fares": [
+    {
+      "outbound": {
+        "departureAirport": {
+          "countryName": "Ireland",
+          "iataCode": "DUB",
+          "name": "Dublin",
+          "seoName": "dublin",
+          "city": {
+            "code": "DUBLIN",
+            "countryCode": "ie",
+            "name": "Dublin"
+          }
+        },
+        "arrivalAirport": {
+          "countryName": "United Kingdom",
+          "iataCode": "BHX",
+          "name": "Birmingham",
+          "seoName": "birmingham",
+          "city": {
+            "code": "BIRMINGHAM",
+            "countryCode": "gb",
+            "name": "Birmingham"
+          }
+        },
+        "departureDate": "2027-01-14T12:45:00",
+        "arrivalDate": "2027-01-14T13:50:00",
+        "price": {
+          "value": 14.99,
+          "valueMainUnit": "14",
+          "valueFractionalUnit": "99",
+          "currencyCode": "EUR",
+          "currencySymbol": "€"
+        },
+        "flightKey": "FR~ 660~ ~~DUB~01/14/2027 12:45~BHX~01/14/2027 13:50~~",
+        "flightNumber": "FR660",
+        "previousPrice": null,
+        "priceUpdated": 1797794939000
+      },
+      "summary": {
+        "price": {
+          "value": 14.99,
+          "valueMainUnit": "14",
+          "valueFractionalUnit": "99",
+          "currencyCode": "EUR",
+          "currencySymbol": "€"
+        },
+        "previousPrice": null,
+        "newRoute": false
+      }
+    },
+    {
+      "outbound": {
+        "departureAirport": {
+          "countryName": "Ireland",
+          "iataCode": "DUB",
+          "name": "Dublin",
+          "seoName": "dublin",
+          "city": {
+            "code": "DUBLIN",
+            "countryCode": "ie",
+            "name": "Dublin"
+          }
+        },
+        "arrivalAirport": {
+          "countryName": "United Kingdom",
+          "iataCode": "BRS",
+          "name": "Bristol",
+          "seoName": "bristol",
+          "city": {
+            "code": "BRISTOL",
+            "countryCode": "gb",
+            "name": "Bristol"
+          }
+        },
+        "departureDate": "2027-01-14T11:00:00",
+        "arrivalDate": "2027-01-14T12:05:00",
+        "price": {
+          "value": 14.99,
+          "valueMainUnit": "14",
+          "valueFractionalUnit": "99",
+          "currencyCode": "EUR",
+          "currencySymbol": "€"
+        },
+        "flightKey": "FR~ 508~ ~~DUB~01/14/2027 11:00~BRS~01/14/2027 12:05~~",
+        "flightNumber": "FR508",
+        "previousPrice": null,
+        "priceUpdated": 1797794943000
+      },
+      "summary": {
+        "price": {
+          "value": 14.99,
+          "valueMainUnit": "14",
+          "valueFractionalUnit": "99",
+          "currencyCode": "EUR",
+          "currencySymbol": "€"
+        },
+        "previousPrice": null,
+        "newRoute": false
+      }
+    },
+    {
+      "outbound": {
+        "departureAirport": {
+          "countryName": "Ireland",
+          "iataCode": "DUB",
+          "name": "Dublin",
+          "seoName": "dublin",
+          "city": {
+            "code": "DUBLIN",
+            "countryCode": "ie",
+            "name": "Dublin"
+          }
+        },
+        "arrivalAirport": {
+          "countryName": "Belgium",
+          "iataCode": "BRU",
+          "name": "Brussels",
+          "seoName": "brussels-zaventem",
+          "city": {
+            "code": "BRUSSELS",
+            "countryCode": "be",
+            "macCode": "BRL",
+            "name": "Brussels"
+          }
+        },
+        "departureDate": "2027-01-14T14:35:00",
+        "arrivalDate": "2027-01-14T17:15:00",
+        "price": {
+          "value": 14.99,
+          "valueMainUnit": "14",
+          "valueFractionalUnit": "99",
+          "currencyCode": "EUR",
+          "currencySymbol": "€"
+        },
+        "flightKey": "FR~1452~ ~~DUB~01/14/2027 14:35~BRU~01/14/2027 17:15~~",
+        "flightNumber": "FR1452",
+        "previousPrice": null,
+        "priceUpdated": 1797810952000
+      },
+      "summary": {
+        "price": {
+          "value": 14.99,
+          "valueMainUnit": "14",
+          "valueFractionalUnit": "99",
+          "currencyCode": "EUR",
+          "currencySymbol": "€"
+        },
+        "previousPrice": null,
+        "newRoute": false
+      }
+    }
+  ]
+}

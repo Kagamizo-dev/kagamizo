@@ -78,9 +78,10 @@ Account-wide power (minting tokens, buying domains) is never stored: it is
 your `cloudflare-login` session, approved on your phone behind Cloudflare's
 2FA, and it dies with the container.
 
-Every credential is a view. A Proton Pass agent token opens exactly one vault,
-and secretspec turns a vault into the same environment variables every time,
-so what a process can do depends only on which vault it was given.
+Every credential is a view. A short-lived, item-scoped Proton Pass access
+token opens only the vault or item it was minted for, and secretspec turns a
+vault into the same environment variables every time, so what a process can do
+depends only on which vault it was given. Standing agent tokens are retired.
 
 | Role | Vault | Cloudflare token | Can |
 | --- | --- | --- | --- |
@@ -122,9 +123,9 @@ session. In cloud sessions all of them are on PATH
 Changes to `tokens.nix` only take effect when you run `bootstrap apply`; CI
 cannot mint tokens.
 
-**Kill switch:** `pass-cli agent delete <name>` cuts an agent token off
-immediately. To kill Cloudflare access too, delete the token on the dashboard
-(Manage Account, Account API Tokens).
+**Kill switch:** revoke the Proton Pass access token. To kill Cloudflare
+access too, delete the token on the dashboard (Manage Account, Account API
+Tokens).
 
 ## Spending limits
 
@@ -180,9 +181,9 @@ Your part is approvals only: a link for Cloudflare, a link for Proton Pass.
 
 1. **Sign in.** `cloudflare-login` and `pass-cli login`, each a link you
    approve on your phone.
-2. **Proton.** `proton apply` creates `Kagamizo-State` and the three agents in
-   `agents.nix`, stores each agent token in `Mirazo-Root` (profile
-   `proton-agents`) and grants the declared roles.
+2. **Proton.** `proton apply` creates the missing vaults, including
+   `Kagamizo-State`. Standing agent tokens are retired: access is a short-lived,
+   item-scoped personal access token minted on demand.
 3. **Cloudflare.** `bootstrap apply` generates the state passphrase into
    `Kagamizo-State` and mints `ci-apply` and `agent-readonly` into their
    vaults. If it names a permission group Cloudflare does not offer account
@@ -370,11 +371,11 @@ around.
   it without notice.
 - **The host's Proton Pass token**: the host's units (modules/migration/
   _host.nix: the staging volume's LUKS key, the nightly exports) sign in
-  with the host's agent token (`pass-cli login --pat`, read from
-  `/var/lib/kagamizo/host-token`), and nothing delivers that file yet: the
-  first boot installs from a public repository and can read no vault. Until
-  it is delivered (the plan: `hetzner-infra apply` hands it in the server's
-  user data, 600, from the proton-agents profile), the units stay idle and
+  with the host's short-lived, item-scoped personal access token
+  (`pass-cli login --pat`, read from `/var/lib/kagamizo/host-token`), and
+  nothing delivers that file yet: the first boot installs from a public
+  repository and can read no vault. Until it is delivered (the plan:
+  `hetzner-infra apply` hands it in the server's user data, 600), the units stay idle and
   say so, and the exports run from a session instead
   (`nix run .#migrate`).
 - **Proton Easy Switch** (Gmail and Outlook into Proton Mail, contacts,
@@ -443,8 +444,8 @@ nix run .#orca-swarm -- legal-jingzo
 
 The base policies hold whatever the grants say: an agent never spends,
 destroys or signs in, and never reaches another entity's accounts. Each
-swarm has its own Proton Pass agent token (`swarm-<name>`), opening only its
-entity's sessions vault (`<Vault>-Sessions`, which also holds the entity's
+swarm has its own short-lived, item-scoped Proton Pass access token, opening
+only its entity's sessions vault (`<Vault>-Sessions`, which also holds the entity's
 capped swarm key, `openrouter.keys.swarms-<entity>`); that is the hard boundary,
 and Cedar is what the wrappers check (`governance-authorize`) inside it.
 `nix flake check` validates the policies against the schema and runs tests

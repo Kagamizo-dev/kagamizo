@@ -1,0 +1,37 @@
+{
+  "note": [
+    "Reference routes only: which airports serve the corridor, never a price.",
+    "Derived 2026-12-21 from the OpenFlights route and airport tables",
+    "(https://openflights.org/data.html, jpatokal/openflights), filtered to",
+    "airports whose country is Turkey or Jordan.",
+    "OpenFlights was last refreshed around 2014, so it predates Pegasus and",
+    "AJet on this corridor: it shows Turkish and Royal Jordanian only. That is",
+    "the point of keeping it separate from the fare layer — the schedule is",
+    "public and an open dataset can answer it, the fare is not, and this file",
+    "must never be read as a price."
+  ],
+  "corridor": "TR->JO",
+  "routes": [
+    {
+      "airline": "RJ",
+      "from": "IST",
+      "to": "AMM",
+      "stops": 0,
+      "equipment": ["320", "E75", "319", "E95"]
+    },
+    {
+      "airline": "TK",
+      "from": "IST",
+      "to": "AMM",
+      "stops": 0,
+      "equipment": ["321", "320"]
+    },
+    {
+      "airline": "TK",
+      "from": "IST",
+      "to": "AQJ",
+      "stops": 0,
+      "equipment": ["319"]
+    }
+  ]
+}

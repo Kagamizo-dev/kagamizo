@@ -1,6 +1,6 @@
 # upkeep: every request to the owner is a Proton Pass link
 
-Read CLAUDE.md first. Kind: code.
+Read AGENTS.md first. Kind: code.
 
 The owner's rule of 2026-11-06:
 - anything that needs the owner (a payment, a sign-up, a 2FA approval, a card) reaches them as a link, in Matrix's #owner room;

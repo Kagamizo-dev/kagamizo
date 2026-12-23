@@ -10,8 +10,9 @@
 #
 # `commit-lint` enforces it. A flake check cannot see git history (flakes
 # evaluate a copy of the tree without .git), so it runs as a commit-msg hook
-# (installed in cloud sessions by .claude/hooks/session-start.sh) and in CI on
-# every pushed or proposed range; `nix flake check` runs its self-test.
+# (installed by `lang-scan install-hook`, which the cloud session hook runs)
+# and in CI on every pushed or proposed range; `nix flake check` runs its
+# self-test.
 #
 #   commit-lint <range>                 check every commit in a range
 #   commit-lint --message-file <file>   check one message (the commit-msg hook)

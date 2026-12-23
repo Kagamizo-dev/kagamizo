@@ -8,6 +8,15 @@
     "Secret": "hidden"
    },
    "source": "Mirazo-Root/Public, an API credential made in the Proton Pass app (2026-10-31)"
+  },
+  "login": {
+   "fields": {
+    "email": "text",
+    "password": "hidden",
+    "totp_uri": "totp",
+    "username": "text"
+   },
+   "source": "Mirazo-Prod/Steam, a Proton Pass Login item (2026-12-22): the built-in login fields and their kinds"
   }
  },
  "customFieldKinds": [

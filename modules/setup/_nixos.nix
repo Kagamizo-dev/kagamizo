@@ -9,7 +9,8 @@
 { pkgs, ... }:
 let
   vault = "yoga";
-  model = "deepseek/deepseek-v4.1-flash";
+  model = "deepseek/deepseek-v4.1-flash-1214";
+  harness = import ../tmux/_harness.nix { inherit pkgs; };
 
   setup = pkgs.writeShellApplication {
     name = "setup";
@@ -44,7 +45,7 @@ let
       ok "Online"
 
       say "Step 2 of 4: Proton Pass"
-      until pass-cli test > /dev/null 2>&1; do
+      until pass-cli info > /dev/null 2>&1; do
         echo "    Sign in to Proton Pass. A link will appear: open it on your phone."
         pass-cli login || true
       done
@@ -83,7 +84,7 @@ let
           tmux set-environment -g OPENROUTER_API_KEY "$key"
           for n in 1 2; do
             tmux kill-window -t "agent-$n" 2> /dev/null || true
-            tmux new-window -d -n "agent-$n" "pi --provider openrouter --model $MODEL; exec bash"
+            tmux new-window -d -n "agent-$n" "${harness}/bin/tmux-harness agent"
           done
           ok "Two Pi agents running $MODEL: click agent-1 / agent-2 in the tmux bar (or Ctrl-a 2, Ctrl-a 3)"
         else

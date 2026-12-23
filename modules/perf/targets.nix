@@ -221,5 +221,12 @@
       attr = "checks.x86_64-linux.open-webui";
       method = "Lean deciding every Open WebUI switch decided, the forbidden ones off and every variable known to the pinned version (decide +kernel over the catalog); moves with the catalog";
     };
+    steam-vm-boot = {
+      module = "steam";
+      kind = "runtime";
+      attr = "steam-vm-boot";
+      tolerancePercent = 25;
+      method = "The Rust launcher boots the optimized Steam profile VM headless (direct kernel boot, KVM, root in RAM, host store over 9p, no guest agent), watches the serial log for graphical.target and prints milliseconds; moves with enabled services, 9p store mounting, kernel params and VM memory/cores";
+    };
   };
 }

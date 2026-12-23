@@ -3,6 +3,6 @@
 {
   shell.base."tmux" = {
     section = "system";
-    why = "tmux, configured once for every image";
+    why = "the tmux agent harness: status bar, auth popups, actions and which-key";
   };
 }

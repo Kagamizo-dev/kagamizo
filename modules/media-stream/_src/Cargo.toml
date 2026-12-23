@@ -1,0 +1,19 @@
+[package]
+name = "media-stream"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+# Same two dependencies as the other media crates; ./Cargo.lock is copied
+# from ../media-edit with only the package renamed, so nothing new is
+# fetched at build.
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[[bin]]
+name = "media-stream"
+path = "src/main.rs"
+
+[profile.release]
+strip = true

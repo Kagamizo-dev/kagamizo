@@ -77,7 +77,9 @@ in
               v=$(verifyToken)
               echo "token: $(jq -r '.status // "unknown"' <<<"$v")"
               groups=$(${cli.cf "accounts tokens permission-groups list" { }} 2>/dev/null | items || true)
-              [ -n "$groups" ] || groups=$(${cli.cf "user tokens permission-groups list" { }} 2>/dev/null | items || true)
+              [ -n "$groups" ] || groups=$(${
+                cli.cf "user tokens permission-groups list" { }
+              } 2>/dev/null | items || true)
               missing=$(jq -rn --argjson g "$groups" --argjson r "$required" '
                 [$r.zone[], $r.account[]] | unique[] | . as $n
                 | select(($g | any(.name == $n)) | not) | "  \($n)"')
@@ -89,7 +91,9 @@ in
               echo "permission groups: all $n resolve"
               id=$(tokenId "$v")
               if [ -n "$id" ]; then
-                got=$(${cli.cf "accounts tokens get" { token-id.shell = "$id"; }} 2>/dev/null | result || true)
+                got=$(${
+                  cli.cf "accounts tokens get" { token-id.shell = "$id"; }
+                } 2>/dev/null | result || true)
                 if [ -n "$got" ] && jq -e '.policies' >/dev/null 2>&1 <<<"$got"; then
                   have=$(jq -r '[.policies[]?.permission_groups[]? | if type == "object" then .name else . end] | unique[]' <<<"$got")
                   miss=$(comm -23 \

@@ -58,6 +58,60 @@ in
         reason = "Models and key management (modules/openrouter)";
         hosts = [ "openrouter.ai" ];
       };
+      # Fares (modules/flights). Two endpoints, and neither is a website: the
+      # carrier's own fare finder, and Google Flights through SerpAPI. The
+      # reference layer needs no host at all, its data being committed.
+      steam = {
+        reason = "The Steam store and Web API reads (modules/steamctl): search, app details, deals, library, profile";
+        hosts = [
+          # The public store API: search, app details and the featured shelves.
+          # Verified 200 from this environment, 2026-12-23.
+          "store.steampowered.com"
+          # The account Web API (library, player summary), with the key from
+          # Proton Pass. Answered 403 from this egress on 2026-12-23 (Valve
+          # refuses datacenter addresses); reachable from the owner's machine.
+          "api.steampowered.com"
+          # ProtonDB's summary API: how a game actually runs under Proton.
+          # Verified 200 from this environment, 2026-12-23.
+          "www.protondb.com"
+        ];
+      };
+      flights = {
+        reason = "Fare sweeps from the endpoints that answer (modules/flights)";
+        hosts = [
+          # Ryanair's fare finder: cheapest one-way fare per destination/day.
+          # Verified 200 from this environment, 2026-12-21.
+          "services-api.ryanair.com"
+          # Google Flights, read from the page it serves: the provider that
+          # needs no key and covers every carrier, so it is what prices
+          # Türkiye-Jordan. Verified 200 (EUR 214-646 IST/SAW-AMM) 2026-12-21.
+          "www.google.com"
+          # The same coverage through SerpAPI, which needs SERPAPI_KEY. Verified
+          # reachable (401 without a key) 2026-12-21.
+          "serpapi.com"
+          # Refreshing the reference layer: OpenFlights' route and airport
+          # tables are read from the pins (jpatokal/openflights). Used once to
+          # derive _json/routes-turkey-jordan.json, which is committed, so a
+          # scan never needs it.
+          "raw.githubusercontent.com"
+        ];
+      };
+      youtube = {
+        reason = "YouTube search, metadata and downloads through yt-dlp (modules/media-yt)";
+        hosts = [
+          # yt-dlp's YouTube extractor and the web origin it queries.
+          "youtube.com"
+          "*.youtube.com"
+          "youtu.be"
+          "*.youtube-nocookie.com"
+          "youtubei.googleapis.com"
+          # Media and thumbnail CDNs YouTube redirects to.
+          "*.googlevideo.com"
+          "*.ytimg.com"
+          "*.ggpht.com"
+          "*.googleusercontent.com"
+        ];
+      };
       mercury = {
         reason = "Virtual cards (modules/mercury); card details go to the vault API";
         hosts = [
@@ -92,7 +146,7 @@ in
       # Pinning and fetching models (DeepSeek Flash-class, quantized): the
       # API, the model files and the CDNs they redirect to.
       hugging-face = {
-        reason = "Model pinning and downloads from Hugging Face (model hosting)";
+        reason = "Model pinning and downloads from Hugging Face (model hosting), and demucs-rs's HTDemucs v4 weights on first stem separation (modules/media-audio)";
         hosts = [
           "huggingface.co"
           "*.huggingface.co"

@@ -19,9 +19,10 @@
 #   drive          (BitLocker with its recovery key), to copy from it.
 #   updates        daily, the configuration the followed branch declares,
 #                  from our own cache. It never restarts by itself.
-#   the tools      tmux on Ctrl-a (../tmux), Neovim, Firefox stripped of its
-#                  services and opening the shell's site, Proton's VPN,
-#                  pass-cli and secretspec, and OpenCode as the agent harness.
+#   the tools      tmux on Ctrl-a (../tmux) with the Pi harness, Neovim,
+#                  Firefox stripped of its services and opening the shell's
+#                  site, Proton's VPN, pass-cli and secretspec, and OpenCode
+#                  as the agent harness.
 {
   cache, # { host; publicKey; }
   flake, # the flake followed, "github:owner/repo/branch"
@@ -236,6 +237,7 @@
     systemPackages = [
       pkgs.proton-vpn
       pkgs.opencode
+      pkgs.pi-coding-agent
       secretspec
       pkgs.ripgrep
       pkgs.fd

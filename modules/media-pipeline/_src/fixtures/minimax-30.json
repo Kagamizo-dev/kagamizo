@@ -1,0 +1,21 @@
+{
+  "title": "MiniMax H3 native-audio 30 seconds",
+  "width": 1366,
+  "height": 768,
+  "fps": 24,
+  "durationSeconds": 30,
+  "resolution": "768p",
+  "shots": [
+    {
+      "prompt": "A lighthouse keeper climbs the spiral stairs at dusk, wind and sea outside; he pauses and speaks to the lamp",
+      "durationSeconds": 15,
+      "dialogue": "Hold steady tonight.",
+      "sound": "howling wind, creaking iron stairs, low tide"
+    },
+    {
+      "prompt": "Wide shot of the lighthouse beam sweeping across a dark sea as waves break on black rocks",
+      "durationSeconds": 15,
+      "sound": "surf, distant foghorn"
+    }
+  ]
+}

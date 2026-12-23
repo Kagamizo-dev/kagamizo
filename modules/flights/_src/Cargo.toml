@@ -1,0 +1,22 @@
+[package]
+name = "flights"
+version = "0.1.0"
+edition = "2021"
+description = "Cheapest fares across a grid of airports and days, from the endpoints that answer"
+license = "MIT"
+
+# No dependencies on purpose: the JSON reader, the fanout and the selector are
+# all here, so the crate builds offline and nothing in it is a supply chain.
+[dependencies]
+
+[lib]
+name = "flights"
+path = "src/lib.rs"
+
+[[bin]]
+name = "flights"
+path = "src/main.rs"
+
+[profile.release]
+strip = true
+lto = true

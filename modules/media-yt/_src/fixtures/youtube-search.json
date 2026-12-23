@@ -1,0 +1,39 @@
+{
+  "id": "me at the zoo",
+  "title": "me at the zoo",
+  "extractor": "youtube:search",
+  "extractor_key": "YoutubeSearch",
+  "webpage_url": "ytsearch3:me at the zoo",
+  "entries": [
+    {
+      "id": "jNQXAC9IVRw",
+      "title": "Me at the zoo",
+      "url": "https://www.youtube.com/watch?v=jNQXAC9IVRw",
+      "uploader": "jawed",
+      "channel": "jawed",
+      "duration": 19,
+      "view_count": 452220363,
+      "ie_key": "Youtube"
+    },
+    {
+      "id": "Ie6u7vTjUYg",
+      "title": "Me at the Zoo: The First Video Ever Uploaded to YouTube (2005)",
+      "url": "https://www.youtube.com/watch?v=Ie6u7vTjUYg",
+      "uploader": "Old YouTube Archives",
+      "channel": "Old YouTube Archives",
+      "duration": 31,
+      "view_count": 81,
+      "ie_key": "Youtube"
+    },
+    {
+      "id": "ydEMNzksm2M",
+      "title": "Me at the zoo - 20 Years Later",
+      "url": "https://www.youtube.com/watch?v=ydEMNzksm2M",
+      "uploader": "Cody Hales",
+      "channel": "Cody Hales",
+      "duration": 45,
+      "view_count": 11493321,
+      "ie_key": "Youtube"
+    }
+  ]
+}

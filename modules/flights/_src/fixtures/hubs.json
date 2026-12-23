@@ -1,0 +1,133 @@
+{
+  "note": [
+    "Candidate stopover nodes, with the reason each is worth pricing.",
+    "No prices here on purpose: a hub is a candidate, and what it costs to use",
+    "is whatever the fare layer says on the day. This file only says where to",
+    "look and why, so a scan can be bounded instead of searching every airport",
+    "on earth.",
+    "priority marks the small set a scan prices by default: enough to find a",
+    "one-stop answer without spending hundreds of calls."
+  ],
+  "hubs": [
+    {
+      "code": "IST",
+      "city": "Istanbul",
+      "priority": true,
+      "why": "The densest single connecting point between Europe, the Levant, the Gulf and Africa, and the one this repository has actually priced cheapest on Türkiye-Jordan."
+    },
+    {
+      "code": "CAI",
+      "city": "Cairo",
+      "priority": true,
+      "why": "Egypt's hub, short hops into both the Gulf and West Africa, and structurally cheap because it sits between the two."
+    },
+    {
+      "code": "ADD",
+      "city": "Addis Ababa",
+      "priority": true,
+      "why": "Ethiopian's hub: the dominant African connecting point, and the reason MLA to Abuja and Lagos both priced through it."
+    },
+    {
+      "code": "LHR",
+      "city": "London Heathrow",
+      "priority": true,
+      "why": "The busiest long-haul web in Europe; a cheap transatlantic or African leg often starts here rather than at a nearer, thinner airport."
+    },
+    {
+      "code": "DXB",
+      "city": "Dubai",
+      "priority": true,
+      "why": "Emirates' hub, with heavy Africa and Indian Ocean coverage and frequent sale fares."
+    },
+    {
+      "code": "CDG",
+      "city": "Paris",
+      "priority": true,
+      "why": "Air France's web plus the densest low-cost intra-European feed into long-haul departures."
+    },
+    {
+      "code": "SAW",
+      "city": "Istanbul Sabiha Gokcen",
+      "priority": false,
+      "why": "The low-cost side of Istanbul: Pegasus and AJet, usually cheaper than IST for the same city pair."
+    },
+    {
+      "code": "DOH",
+      "city": "Doha",
+      "priority": false,
+      "why": "Qatar Airways' hub: a Gulf alternative to Dubai, sometimes materially cheaper to Africa."
+    },
+    {
+      "code": "FRA",
+      "city": "Frankfurt",
+      "priority": false,
+      "why": "Lufthansa's hub, strong African network, expensive but well connected."
+    },
+    {
+      "code": "AMS",
+      "city": "Amsterdam",
+      "priority": false,
+      "why": "KLM's hub, and a frequent origin for West African connections."
+    },
+    {
+      "code": "MAD",
+      "city": "Madrid",
+      "priority": false,
+      "why": "Iberia's hub and the natural bridge from Europe to Latin America and North-West Africa."
+    },
+    {
+      "code": "ATH",
+      "city": "Athens",
+      "priority": false,
+      "why": "A cheap Aegean pivot into the Levant and North Africa; it priced IST-AMM at EUR 337 in this repository."
+    },
+    {
+      "code": "FCO",
+      "city": "Rome",
+      "priority": false,
+      "why": "ITA's hub and a low-cost gateway south; it carried the cheapest MLA to Abuja connection found so far."
+    },
+    {
+      "code": "CMN",
+      "city": "Casablanca",
+      "priority": false,
+      "why": "Royal Air Maroc's hub: the main North-West Africa pivot into West and Central Africa."
+    },
+    {
+      "code": "NBO",
+      "city": "Nairobi",
+      "priority": false,
+      "why": "East African pivot for onward hops into Central and Southern Africa."
+    },
+    {
+      "code": "JNB",
+      "city": "Johannesburg",
+      "priority": false,
+      "why": "The southern African hub; almost every southern route passes through or near it."
+    },
+    {
+      "code": "TUN",
+      "city": "Tunis",
+      "priority": false,
+      "why": "A short, cheap North African hop from Malta and Italy, feeding west."
+    },
+    {
+      "code": "LGW",
+      "city": "London Gatwick",
+      "priority": false,
+      "why": "The low-cost side of London; British Airways priced MLA to Lagos through it."
+    },
+    {
+      "code": "MCT",
+      "city": "Muscat",
+      "priority": false,
+      "why": "Oman Air's hub, a Gulf alternative that priced IST-AMM at EUR 646."
+    },
+    {
+      "code": "KUL",
+      "city": "Kuala Lumpur",
+      "priority": false,
+      "why": "AirAsia's hub: the low-cost pivot for South-East Asia and a cheap long-haul bridge east."
+    }
+  ]
+}

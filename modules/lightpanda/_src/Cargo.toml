@@ -1,0 +1,22 @@
+[package]
+name = "sandbox-browser"
+version = "0.1.0"
+edition = "2021"
+description = "A typed, host-bounded wrapper around Lightpanda's headless browser"
+license = "MIT"
+
+# No dependencies on purpose: the JSON reader and the MCP client are here, so
+# the crate builds offline and nothing in it is a supply chain.
+[dependencies]
+
+[lib]
+name = "sandbox_browser"
+path = "src/lib.rs"
+
+[[bin]]
+name = "sandbox-browser"
+path = "src/main.rs"
+
+[profile.release]
+strip = true
+lto = true

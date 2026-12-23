@@ -1,18 +1,22 @@
-# The plan: the one source of truth for what is built, in what order, by
-# which team, and what waits on the owner (the owner's direction of
-# 2026-11-07: one planning app, the authority for tracking and plans).
-# HANDOFF.md records sessions; this module holds the plan. The teams'
-# backlog (../agents/backlog.nix) is the dispatchable part of it: every
-# brief there belongs to one item here.
+# The plan registry: modules declare their own work and the owner's
+# questions, and this module aggregates and proves the whole coherent. There
+# is no central items list and no session log or handoff file; each module's
+# plan.nix sets plan.items and plan.decisions (and its backlog briefs live in
+# its own _backlog/), while modules/plan holds only the shared vocabulary
+# (plan.goals, plan.tracks in ./goals.nix) and the rendered plan.
 #
-#   plan.goals.<g>      what the owner is after
-#   plan.tracks.<t>     a stream of work, one per app and its team
-#   plan.items.<id>     a piece of work: its track and place in it, status,
-#                       what blocks it, what it depends on, its brief
-#   plan.decisions.<d>  a question only the owner answers, open or decided
+#   plan.goals.<g>      what the owner is after (./goals.nix)
+#   plan.tracks.<t>     a stream of work, one per app and its team (./goals.nix)
+#   plan.items.<id>     a piece of work, declared by its owning module:
+#                       its track and place in it, status, what blocks it,
+#                       what depends on it, its brief
+#   plan.decisions.<d>  a question only the owner answers, open or decided,
+#                       declared by the module that needs the answer
 #
-#   packages.plan       the plan as Markdown, generated
-#   checks.plan         Lean (./_lean/Plan.lean): the plan is coherent
+#   packages.plan         the plan as Markdown, generated
+#   packages.plan-status  compact counts plus waiting items and open
+#                         decisions, read by the tmux harness status bar
+#   checks.plan           Lean (./_lean/Plan.lean): the plan is coherent
 { lib, config, ... }:
 let
   inherit (lib) mkOption types;
@@ -117,6 +121,20 @@ let
     lib.sort (a: b: a.order < b.order) (
       lib.mapAttrsToList (id: i: i // { inherit id; }) (lib.filterAttrs (_: i: i.track == t) cfg.items)
     );
+
+  waiting = lib.filterAttrs (_: i: i.status != "done" && i.blocked != "none") cfg.items;
+  openDecisions = lib.filterAttrs (_: d: d.answer == null) cfg.decisions;
+  statusText =
+    lib.concatStringsSep "\n" (
+      [
+        "active ${toString (lib.count (i: i.status == "active") (lib.attrValues cfg.items))}"
+        "waiting ${toString (lib.length (lib.attrNames waiting))}"
+        "decisions ${toString (lib.length (lib.attrNames openDecisions))}"
+      ]
+      ++ lib.mapAttrsToList (id: i: "blocked ${id} (${i.blocked}) ${i.title}") waiting
+      ++ lib.mapAttrsToList (id: d: "decision ${id} ${d.question}") openDecisions
+    )
+    + "\n";
   mark =
     i:
     if i.status == "done" then
@@ -223,6 +241,7 @@ in
       { pkgs, config, ... }:
       {
         packages.plan = pkgs.writeText "PLAN.md" markdown;
+        packages.plan-status = pkgs.writeText "plan-status.txt" statusText;
         checks.plan = config.kagamizo.leanCheck {
           name = "plan";
           source = ./_lean/Plan.lean;

@@ -1,0 +1,22 @@
+[package]
+name = "steamctl"
+version = "0.1.0"
+edition = "2021"
+description = "The Steam lifecycle as one typed, agent-friendly CLI"
+license = "MIT"
+
+# No dependencies: the JSON reader, the URL building and the typed model are
+# all here, so the crate builds offline and nothing in it is a supply chain.
+[dependencies]
+
+[lib]
+name = "steamctl"
+path = "src/lib.rs"
+
+[[bin]]
+name = "steamctl"
+path = "src/main.rs"
+
+[profile.release]
+strip = true
+lto = true

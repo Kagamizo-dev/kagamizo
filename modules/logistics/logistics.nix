@@ -486,7 +486,10 @@ in
   };
 
   config = {
-    logistics.owner = "jingzo";
+    # The owner is the buyer for now (plan.decisions.buyer-entity,
+    # 2026-11-08; restated 2026-12-23): Mirazo buys as themselves until the
+    # hardening gate passes and a business wrapper is declared.
+    logistics.owner = "mirazo";
 
     perSystem =
       { pkgs, config, ... }:

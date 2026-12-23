@@ -1,6 +1,6 @@
 # upkeep: the teams' Matrix bots
 
-Read CLAUDE.md first. Kind: code.
+Read AGENTS.md first. Kind: code.
 
 chat.jingzo.org runs tuwunel and Element on jingzo-host (modules/hetzner/_chat.nix). matrix-seed registers `@zach` and `@agents`, with passwords stored in Kagamizo-Host-State. No bot exists yet.
 

@@ -47,6 +47,15 @@ observed = {
             "Permissions": "text",
         },
     },
+    "login": {
+        "source": "Mirazo-Prod/Steam, a Proton Pass Login item (2026-12-22): the built-in login fields and their kinds",
+        "fields": {
+            "email": "text",
+            "password": "hidden",
+            "username": "text",
+            "totp_uri": "totp",
+        },
+    },
 }
 
 

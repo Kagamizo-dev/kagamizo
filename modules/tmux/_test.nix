@@ -22,17 +22,34 @@
             "su - alice -c '"
             "tmux new-session -d -s probe \"sleep 600\" && "
             "tmux show -g prefix && "
+            "tmux show -g extended-keys && "
+            "tmux show -g extended-keys-format && "
+            "tmux show -g status-right && "
             "tmux list-keys -N -T prefix; "
             "tmux kill-server'"
         )
         assert "prefix C-a" in out, f"prefix is not C-a: {out[:200]}"
+        assert "extended-keys on" in out, f"extended keys are off: {out[:200]}"
+        assert "extended-keys-format csi-u" in out, f"extended-key format is not csi-u: {out[:200]}"
+        assert "tmux-harness status" in out, "status bar does not call tmux-harness"
         for wanted in [
-            "Search all key bindings",
-            "Quick menu",
+            "Which-key: search every binding",
+            "Which-key menu",
+            "New Pi agent window",
+            "Proton Pass status / login",
+            "Pi auth status",
+            "Project tracker",
+            "Agent action palette",
             "Split side-by-side",
             "Reload tmux config",
+            "Media studio: 4-pane ingest/analyze/stems/edit workspace",
         ]:
             assert wanted in out, f"missing binding: {wanted}"
+
+    with subtest("harness status line names project tracker and auth"):
+        out = machine.succeed("su - alice -c 'tmux-harness status'")
+        assert "Proton Pass" in out, out
+        assert "Pi" in out, out
 
     with subtest("prefix + ? opens the fuzzy key finder"):
         machine.wait_until_tty_matches("1", "alice@machine")

@@ -1,0 +1,26 @@
+{
+  "title": "Rain-soaked tram, 45 seconds",
+  "width": 1920,
+  "height": 1080,
+  "fps": 24,
+  "durationSeconds": 45,
+  "resolution": "1080p",
+  "shots": [
+    {
+      "prompt": "A red vintage tram rounds a corner through a rain-soaked neon night street, tracking camera, wet reflections, cinematic",
+      "durationSeconds": 15,
+      "sound": "rain on cobblestones, tram bell, distant city hum"
+    },
+    {
+      "prompt": "Inside the tram, passengers watch the glowing city slide past; an older conductor looks up and speaks calmly",
+      "durationSeconds": 15,
+      "dialogue": "Next stop, the river.",
+      "sound": "tram motor, soft rail clatter"
+    },
+    {
+      "prompt": "The tram crosses a bridge at dawn, camera pulls back to reveal the river and the waking city",
+      "durationSeconds": 15,
+      "sound": "river wind, distant gulls, rising orchestral pad"
+    }
+  ]
+}
