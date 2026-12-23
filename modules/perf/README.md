@@ -10,7 +10,6 @@ tolerance; a slower build fails. Rendered by `nix run .#perf-readme`.
 |---|---|---|---|---|---|---|
 | agents | `agents-budget` | build | none yet | none yet | 10% | Lean deciding every task's tier frugal and the keys' caps within the card (decide +kernel over the rendered lists); moves with tasks × keys |
 | agents | `agents-charters` | build | none yet | none yet | 10% | Lean deciding the lifecycles separated, trades reviewed by legal and accounting, and money and going live owner-gated (decide +kernel); moves with kinds x reviewers |
-| android | `android-twin` | build | none yet | none yet | 10% | Lean deciding every base, app and setting pinned and typed, plus the rendered AVD config read back |
 | mercury | `cards-declared` | build | none yet | none yet | 10% | Lean deciding the committed card discovery against the declarations |
 | catalog | `catalog-coverage` | build | none yet | none yet | 10% | Python walking every source file against 7 catalogs; moves with the number of sources and the regexes |
 | ci | `ci-pipeline` | build | none yet | none yet | 10% | Lean deciding every workflow sound |
@@ -25,7 +24,6 @@ tolerance; a slower build fails. Rendered by `nix run .#perf-readme`.
 | lean | `lean-governance` | build | none yet | none yet | 10% | Lean deciding every governed action typed and every grant allowed (decide +kernel) |
 | legal | `legal-record` | build | none yet | none yet | 10% | Lean deciding each legal record complete for its status, plus eleven Typst renders with placeholders |
 | mailbox | `mailbox-build` | build | none yet | none yet | 10% | cargo build --release of the IMAP reader and keychain stand-in; moves with native-tls/openssl linking |
-| media | `media-clips` | build | none yet | none yet | 10% | Lean proving a cut list's bounds and deciding the declared maximum, plus the crate's tests (a synthetic index and a byte-identical double render) |
 | migration | `migrate-build` | build | none yet | none yet | 10% | cargo build --release of the runner; crates vendored by Nix; moves with the dependency set and codegen settings (LTO, codegen-units) |
 | migration | `migration-lean` | build | none yet | none yet | 10% | Lean deciding closedRightly over the declared sources |
 | money | `money-flows` | build | none yet | none yet | 10% | Lean deciding every flow booked and none executable without approval |

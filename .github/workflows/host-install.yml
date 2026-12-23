@@ -6,8 +6,12 @@ name: host-install
 # only once the workflow is on main); the file names the host's address.
 # Reads only the install key, through the host-install agent, whose token
 # opens Kagamizo-Install and nothing else.
+# Only a plain push to main that changes the request file starts this: never
+# another branch, a new branch, or a force-push, whose compared range can
+# take in the file without anyone having asked (the incidents of 2026-12-12).
 on:
   push:
+    branches: [main]
     paths:
       - .github/host-install.request
 
@@ -19,6 +23,7 @@ concurrency:
 
 jobs:
   install:
+    if: github.event.forced == false && github.event.created == false
     runs-on: ubuntu-latest
     timeout-minutes: 90
     permissions:

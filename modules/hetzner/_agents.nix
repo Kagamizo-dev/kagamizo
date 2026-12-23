@@ -33,7 +33,6 @@
   tokenFile,
   dshAgentTeams, # cloudflare.accessTeams: the teams holding an Access token
   answering, # agents.answering: each answering agent and its key's profile
-  alsoUnfree ? [ ], # further unfree packages admitted by name (../android)
 }:
 { lib, pkgs, ... }:
 let
@@ -50,10 +49,8 @@ let
 in
 {
   # Open WebUI's licence (BSD-3 with a branding clause, nixpkgs: unfree)
-  # allows self-hosting with its branding kept; the one exception admitted,
-  # beside the Android SDK's packages (../android, by name).
-  nixpkgs.config.allowUnfreePredicate =
-    pkg: lib.elem (lib.getName pkg) ([ "open-webui" ] ++ alsoUnfree);
+  # allows self-hosting with its branding kept; the one exception admitted.
+  nixpkgs.config.allowUnfreePredicate = pkg: lib.elem (lib.getName pkg) [ "open-webui" ];
 
   systemd.services = {
     agents-secrets = {
