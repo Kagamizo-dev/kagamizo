@@ -14,7 +14,8 @@ use std::process::{Command, Stdio};
 use anyhow::{bail, Context, Result};
 
 use dji_import::{
-    get_secret, DRIVE_PATH, DRIVE_REMOTE, PRIVATE_DIR, R2_BUCKET, R2_ENDPOINT, R2_PREFIX, RCLONE,
+    get_secret, set_secret_from_file, DRIVE_PATH, DRIVE_REMOTE, PRIVATE_DIR, R2_BUCKET,
+    R2_ENDPOINT, R2_PREFIX, RCLONE,
 };
 
 /// The private directory, made mode 700 and removed when dropped.
@@ -133,24 +134,39 @@ pub fn upload_r2(dest: &Path) -> Result<()> {
 pub fn upload_drive(dest: &Path) -> Result<()> {
     let private = Private::new()?;
     let config = write_config(&private, true, false)?;
+    let before = fs::read_to_string(&config)?;
     let dest_s = dest.to_str().context("destination path is not UTF-8")?;
     let target = format!("{DRIVE_REMOTE}:{DRIVE_PATH}");
-    run(
-        &config,
-        &[
-            "copy",
-            dest_s,
-            &target,
-            "--checksum",
-            "--transfers",
-            "4",
-            "--checkers",
-            "8",
-            "--stats-one-line",
-            "--stats",
-            "1m",
-        ],
-    )?;
-    run(&config, &["check", dest_s, &target, "--one-way"])?;
-    Ok(())
+    let result = (|| {
+        run(
+            &config,
+            &[
+                "copy",
+                dest_s,
+                &target,
+                "--checksum",
+                "--transfers",
+                "4",
+                "--checkers",
+                "8",
+                "--stats-one-line",
+                "--stats",
+                "1m",
+            ],
+        )?;
+        run(&config, &["check", dest_s, &target, "--one-way"])
+    })();
+    // rclone may rotate the refresh token while it runs and writes the new
+    // config back to the file; keep it in Proton Pass so the session is not
+    // lost when the private directory goes away, even on a failed upload.
+    let after = fs::read_to_string(&config).unwrap_or_default();
+    if after.trim() != before.trim() {
+        set_secret_from_file(
+            "RCLONE_PROTON_DRIVE_CONFIG",
+            &config,
+            "dji-import: keep rclone's rotated Proton Drive session",
+        )?;
+        eprintln!("dji-import: rotated Proton Drive session stored in Proton Pass");
+    }
+    result
 }

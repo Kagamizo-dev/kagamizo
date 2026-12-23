@@ -318,6 +318,22 @@ pub fn get_secret(name: &str, reason: &str) -> Result<Zeroizing<String>> {
     Ok(text)
 }
 
+/// `secretspec set NAME --from-file PATH`: store the value the file holds
+/// (a rotated session config) back in Proton Pass; the value is never read
+/// by this process or printed.
+pub fn set_secret_from_file(name: &str, path: &Path, reason: &str) -> Result<()> {
+    let path_s = path.to_str().context("secret path is not UTF-8")?;
+    let out = secretspec(&["set", name, "--from-file", path_s, "--reason", reason])?
+        .output()
+        .context("running secretspec")?;
+    if !out.status.success() {
+        let err = String::from_utf8_lossy(&out.stderr);
+        let first = err.lines().next().unwrap_or("").to_owned();
+        bail!("secretspec set {name} failed: {first}");
+    }
+    Ok(())
+}
+
 /// `governance-authorize ACTION ACCOUNT`: exits non-zero and says why when
 /// the caller may not do it.
 pub fn authorize(action: &str, account: &str) -> Result<()> {
