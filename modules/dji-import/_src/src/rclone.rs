@@ -24,8 +24,10 @@ struct Private {
 }
 
 impl Private {
-    fn new() -> Result<Self> {
-        let dir = PathBuf::from(PRIVATE_DIR);
+    fn new(kind: &str) -> Result<Self> {
+        // Each upload gets its own subdirectory so a Drive run never touches
+        // the R2 run's config (or its cleanup), even when both run at once.
+        let dir = PathBuf::from(PRIVATE_DIR).join(kind);
         let _ = fs::remove_dir_all(&dir);
         fs::DirBuilder::new()
             .recursive(true)
@@ -102,7 +104,7 @@ fn run(config: &Path, args: &[&str]) -> Result<()> {
 
 /// Copy the destination folder to r2:<bucket>/<prefix> and check it.
 pub fn upload_r2(dest: &Path) -> Result<()> {
-    let private = Private::new()?;
+    let private = Private::new("r2")?;
     let config = write_config(&private, false, true)?;
     let dest_s = dest.to_str().context("destination path is not UTF-8")?;
     let target = format!("r2:{R2_BUCKET}/{R2_PREFIX}");
@@ -132,7 +134,7 @@ pub fn upload_r2(dest: &Path) -> Result<()> {
 
 /// Copy the destination folder to <remote>:<path> on Proton Drive and check it.
 pub fn upload_drive(dest: &Path) -> Result<()> {
-    let private = Private::new()?;
+    let private = Private::new("drive")?;
     let config = write_config(&private, true, false)?;
     let before = fs::read_to_string(&config)?;
     let dest_s = dest.to_str().context("destination path is not UTF-8")?;
