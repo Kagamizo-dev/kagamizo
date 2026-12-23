@@ -161,12 +161,23 @@ pub fn upload_drive(dest: &Path) -> Result<()> {
     // lost when the private directory goes away, even on a failed upload.
     let after = fs::read_to_string(&config).unwrap_or_default();
     if after.trim() != before.trim() {
-        set_secret_from_file(
+        match set_secret_from_file(
             "RCLONE_PROTON_DRIVE_CONFIG",
             &config,
             "dji-import: keep rclone's rotated Proton Drive session",
-        )?;
-        eprintln!("dji-import: rotated Proton Drive session stored in Proton Pass");
+        ) {
+            Ok(()) => eprintln!("dji-import: rotated Proton Drive session stored in Proton Pass"),
+            Err(e) => {
+                // The pass-cli session may have expired during a long upload:
+                // keep the mode-700 directory and its mode-600 config so the
+                // owner can store it after a fresh sign-in, never print it.
+                eprintln!(
+                    "dji-import: could not store the rotated Proton Drive session ({e}); kept at {}",
+                    config.display()
+                );
+                std::mem::forget(private);
+            }
+        }
     }
     result
 }
