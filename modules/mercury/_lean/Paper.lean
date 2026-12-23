@@ -1,0 +1,65 @@
+/-
+The mercury module's paper: Kagamizo's Mercury banking through the official
+OAuth CLI, one bounded virtual card per vendor, endpoint-level authorization
+evidence, browser flows for what the API cannot do, and the Lean comparison
+of declared cards against committed discovery.
+Checked by checks.paper-mercury (../../repo/papers.nix).
+-/
+open Kagamizo.Paper
+
+def paper : Paper := {
+  module := "mercury",
+  title := "Mercury banking as declared resources: OAuth sessions in Proton Pass, bounded virtual cards per vendor, endpoint evidence and a Lean card audit",
+  abstract := "Mercury is Kagamizo's bank and the way its vendors are paid, so its CLI and cards must be governed as tightly as the money they move. This module builds the official Mercury CLI from its pinned release source, keeps each held account's OAuth session in its owner's Proton Pass sessions vault, refuses any command whose API endpoints lack documented or observed authorization, declares one virtual card per vendor with a spend limit and interval, and checks the declarations against the committed card discovery with Lean. Money movement still needs the owner's tap in the Mercury app, and the owner mints and cancels cards.",
+  authors := ["upkeep"],
+  date := "2026-12-23",
+  sections := [
+    { kind := .purpose,
+      body := "Paying many vendors from one bank account with a long-lived card hides who spent what and lets any single compromise drain the account. Mercury offers business banking with an official CLI, OAuth sessions, virtual cards and per-card spend limits, and its API requires a tap in the app to move money. The module makes the account legible and bounded: each held Mercury account has its own declared role, plan, capabilities and session; each vendor gets a declared virtual card with a limit, interval, optional merchant lock and optional between-entity booking; every CLI command and endpoint has a declared effect and authorization state; and a committed discovery file is held to the declarations by Lean.",
+      cites := ["mercury-api", "mercury-cli", "nix"] },
+    { kind := .lifecycle,
+      body := "Declared: accounts.roles.mercury as bank, capabilities and plans for standard and personal, held accounts (mercury planned, mercury-jingzo active, mercury-mirazo active), mercury.cards.<vendor> with limitUsd, interval, kind, why, merchantLock, between and account, and governance actions for every card and session operation. Built: the official Go CLI 0.11.8 from the pinned flake input with CGO disabled and an OAuth callback timeout patched from two to ten minutes, plus mercury-cli, mercury-session, mercury-with-session and mercury-pick-account wrappers. Run: mercury-session login opens OAuth, mercury-cli runs a declared command under secretspec and governance-authorize, cards plans, discovers, reports spend, funds, freezes or vaults. Changed: a card or account declaration and a rebuild. Retired: cancel the card and remove its declaration.",
+      cites := ["mercury-cli", "nix", "rfc6749"] },
+    { kind := .pipeline,
+      body := "Evaluation fails if a pinned CLI command has no declared effect, is declared twice, is both exposed and excluded, or if a refused global option is not in the catalog; evaluation also fails if an endpoint of the pinned API catalog has no authorization state. checks.cards-declared renders the declared cards and the committed discovery into Lean facts after Cards.lean and decides declared_live and live_declared; until the first discovery is committed the comparison is vacuous and the check says so. checks.paper-mercury holds this paper; languages, languages-ratchet, paths, paths-scan, plan, governance-cedar, operations-boundary and secretspec-toml hold the tree, paths, plan, Cedar policy, secret declarations and boundary. The live Mercury account is not called in CI.",
+      cites := ["lean", "cedar", "nix", "mercury-api"] },
+    { kind := .agents,
+      body := "upkeep owns the wrappers, the declaration types and the Lean discovery model; security reviews the boundary because the OAuth session can read balances and initiate payments, and review holds the command-to-effect table and card limits. accounting-jingzo keeps the books and reconciles card spend; governance-jingzo holds the agents to their grants; money movements follow the money-flow lifecycle, proposed by accounting-mirazo, reviewed by governance-mirazo and signed off by the owner. Every wrapper calls governance-authorize with the account: reads and card plans are read, freezing a card is write, issuing, unfreezing or revealing a card is spend, cancelling is destroy, and login is session. The owner alone mints, cancels and approves money movement in the Mercury app.",
+      cites := ["cedar", "rfc6749", "mercury-api"] },
+    { kind := .tools,
+      body := "mercury-session [--account A] login prints Mercury's approval link and waits; status checks the stored session; callback <address> hands a phone's failed 127.0.0.1 callback page to the waiting login, useless without the PKCE verifier held by the login. mercury-cli refuses --api-key, --base-url, --environment and --debug, finds the longest declared command, refuses it if any endpoint it calls is unknown, refused or undocumented, asks governance-authorize, restores the session into a private HOME, runs the official CLI and stores the refreshed session back. cards plan compares declarations with live cards, discover records ids, limits, locks and status into _json/cards.json without numbers, spend reports monthly spend, funds lists balances, vault moves agentic card details from reveal into a Proton Pass credit-card item never printed or on disk, freeze and unfreeze act on one card, and apply is refused.",
+      cites := ["mercury-cli", "mercury-api", "rfc7636"] },
+    { kind := .data,
+      body := "The pinned API catalog in modules/catalog/_json/mercury-api.json types endpoints, commands, enums and card fields; modules/catalog/_json/mercury.json types CLI commands and global options. Declarations in Nix are the primary data: account roles, capabilities, plans with sources and checked dates, held accounts with owners and login items, and card declarations with dollar limits converted to cents. Committed discovery in modules/mercury/_json/cards.json holds per-account discovery timestamps and live cards with id, nickname, status, kind, isAgentCard, account, limitCents, period and merchantLock, never the card number, CVC or expiry; the discovery options are typed from the API catalog. Sessions live only in Proton Pass items as MERCURY_SESSION under profile mercury-<owner>; nothing sensitive is committed.",
+      cites := ["mercury-api", "mercury-cli", "nix"] },
+    { kind := .design,
+      body := "Four layers. The official CLI is built as-is and wrapped so its credentials file exists only in a mode-700 private HOME restored from secretspec and saved back on exit; libc-free Go and a patched OAuth timeout keep the login usable from a phone. Authorization evidence in authorization.nix classifies every pinned API endpoint as observed with a date, covered by a documented token tier (stated as an inference), refused with a code, or unknown; commands calling anything not observed or tier are blocked. Commands.nix maps every CLI command to read, write, spend, destroy or an explicit exclusion and refuses session-bypassing flags. Cards.nix computes the wrapper from declarations and uses the catalog's card creation options. Discovery.nix types the committed JSON and renders Lean facts; Cards.lean compares declarations and live cards.",
+      cites := ["nix", "lean", "mercury-api", "rfc7636"] },
+    { kind := .guarantees,
+      body := "fulfils_live: a live card that fulfils a declaration is live, meaning its status is neither cancelled nor expired; so a declared card backed by discovery is an active card. cancelled_fulfils_nothing: a card whose status is cancelled fulfils no declaration. The check decides declared_live, so on any discovered account every declared card is live with its declared nickname, limit and period, and decides live_declared, so every live kagamizo/* card is declared; cards without the kagamizo prefix are left to the owner. Beyond Lean, evaluation asserts that every pinned CLI command has an effect, every API endpoint has an authorization state, and every card field the discovery keeps exists in the API catalog. The Lean proofs cover the comparison, not the live Mercury service.",
+      cites := ["lean", "mercury-api"] },
+    { kind := .performance,
+      body := "One perf target is declared: cards-declared, kind build, attribute checks.x86_64-linux.cards-declared. Its method is Lean deciding the committed card discovery against the declarations; the cost moves with the number of declared cards and live discovery entries, which are a handful of vendor cards, so it is cheap. With no discovery committed yet (discovered is empty and cards is empty), the two predicates hold vacuously and the check prints a notice; after cards discover writes the file and the owner commits it, the check compares every declared card on a discovered account and every live kagamizo/* card. The Go CLI build is not a perf target; it is pinned and cached by Nix. Live API calls and browser flows are outside the measurement.",
+      cites := ["lean", "nix"] },
+    { kind := .priorWork,
+      body := "Mercury's own API documentation and the official Mercury CLI and Go SDK define the commands, token tiers, card fields and OAuth scopes this module wraps; the CLI signs in with OAuth 2.0 using offline_access, openid, read and write, and the phone callback flow relies on PKCE as specified in RFC 7636 so the code alone is useless without the verifier. Cedar is the policy language behind governance-authorize's effect checks, and Nix's purely functional deployment pins the CLI source and builds the wrappers. The repository's other bank and money modules follow the same shape: declarations first, a pinned tool behind a wrapper, governance actions for each effect, and Lean for the comparison that can be decided. The module also reuses the browser flow engine for login pages the API does not cover.",
+      cites := ["rfc6749", "rfc7636", "mercury-api", "mercury-cli", "cedar", "nix"] },
+    { kind := .gaps,
+      body := "Five gaps remain. First, cards apply is refused and the owner mints and cancels cards by hand; issuing within declarations awaits an owner decision and a governance grant. Second, no discovery is committed yet, so cards-declared is vacuous until cards discover is run and the file committed. Third, card management endpoints (create, update, freeze, unfreeze, cancel) are unknown in the OAuth evidence because Mercury documents no tier for them and cards.new was refused with 403 tokenNotAuthorized, so freeze and unfreeze are blocked. Fourth, revealing a card only works for Mercury agentic cards; ordinary virtual card details must be entered into Proton Pass by hand. Fifth, the plan items for webhook events, uncatalogued endpoints, token keep-alive, the floor, between-entity costs and money wiring to Public remain open.",
+      cites := ["mercury-api", "mercury-cli", "cedar"] }
+  ],
+  citations := [
+    { key := "lean", title := "The Lean 4 Theorem Prover and Programming Language", authors := ["Leonardo de Moura", "Sebastian Ullrich"], year := 2021, source := .doi "10.1007/978-3-030-79876-5_37" },
+    { key := "nix", title := "The Purely Functional Software Deployment Model", authors := ["Eelco Dolstra"], year := 2006, source := .url "https://edolstra.github.io/pubs/phd-thesis.pdf" },
+    { key := "mercury-api", title := "Mercury API documentation", authors := ["Mercury Technologies"], year := 2026, source := .url "https://docs.mercury.com/docs/getting-started" },
+    { key := "mercury-cli", title := "Mercury CLI and Go SDK", authors := ["Mercury Technologies"], year := 2026, source := .url "https://github.com/MercuryTechnologies/mercury-cli" },
+    { key := "rfc6749", title := "RFC 6749: The OAuth 2.0 Authorization Framework", authors := ["Dick Hardt"], year := 2012, source := .url "https://www.rfc-editor.org/rfc/rfc6749" },
+    { key := "rfc7636", title := "RFC 7636: Proof Key for Code Exchange by OAuth Public Clients", authors := ["Nat Sakimura", "John Bradley", "Naveen Agarwal"], year := 2015, source := .url "https://www.rfc-editor.org/rfc/rfc7636" },
+    { key := "cedar", title := "Cedar policy language documentation", authors := ["Cedar project"], year := 2026, source := .url "https://www.cedarpolicy.com/" }
+  ],
+  theorems := ["fulfils_live", "cancelled_fulfils_nothing"],
+  perf := ["cards-declared"],
+  checks := ["paper-mercury", "languages", "languages-ratchet", "paths", "paths-scan", "plan", "governance-cedar", "operations-boundary", "secretspec-toml"],
+  packages := ["mercury", "mercury-cli", "mercury-cli-inner", "mercury-pick-account", "mercury-session", "mercury-with-session"],
+  agents := ["upkeep", "review", "security", "accounting-jingzo", "governance-jingzo", "accounting-mirazo", "governance-mirazo"]
+}

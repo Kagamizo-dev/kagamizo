@@ -1,0 +1,59 @@
+/-
+The runtime module's paper: the declared environment every wrapper runs in,
+built from declared paths and started from an empty environment so nothing
+from the cloud container leaks into a tool.
+-/
+open Kagamizo.Paper
+
+def paper : Paper := {
+  module := "runtime",
+  title := "The clean environment every wrapper runs in: an empty host environment plus the declared runtime variables",
+  abstract := "The cloud session's container is a host the repository does not define, so its environment cannot be trusted to hold only what a tool expects. This module declares the environment every wrapper runs with: HOME and the XDG directories are derived from declared run-state paths, the temporary directory points at the declared tmp directory, the Proton Pass key provider is a file in the ephemeral home, and the only host values allowed through are the egress proxy and its CA certificates by name. Every wrapper starts from env -i and receives exactly this set.",
+  authors := ["upkeep"],
+  date := "2026-12-23",
+  sections := [
+    { kind := .purpose,
+      body := "Wrappers that call pass-cli, rclone, OpenTofu or the cloud APIs run inside a session container whose image belongs to Anthropic, not to this repository. Whatever variables that container exports, from language paths to stray tokens and proxies, would otherwise be inherited by every child process, making a run depend on an undeclared host and risking a tool reading a credential or configuration from the wrong place. The module closes that hole by defining a single runtime.caller attribute set derived from the repository's declared paths and by having every wrapper start from env -i with exactly those variables plus a fixed PATH to the wrapper's own closure. Only the egress proxy and its CA variables are passed through from the host, and only by an explicit name list.",
+      cites := ["nix", "xdg"] },
+    { kind := .lifecycle,
+      body := "Declared: runtime.host.home is a string matching an absolute path, defaulting to paths.runState.host-home.path, and runtime.host.passThrough is a list of enum values limited to the proxy and CA names HTTPS_PROXY, https_proxy, NO_PROXY, no_proxy, SSL_CERT_FILE, NIX_SSL_CERT_FILE, CURL_CA_BUNDLE, REQUESTS_CA_BUNDLE and GIT_SSL_CAINFO. runtime.caller is a read-only attribute set built in the module from those options and the declared paths. Built: nothing is compiled; the options and the caller set are evaluated into the flake configuration and consumed by the wrapper builders in the other modules. Run: each wrapper is generated to unset its environment and exec the tool with the caller variables, the pass-through names when the host has them, and a PATH holding the pinned closure. Changed: adding a variable is a declaration change and a rebuild of every wrapper. Retired: removing the module leaves wrappers with their own ad hoc environments, which is exactly the failure mode this module prevents.",
+      cites := ["nix", "xdg"] },
+    { kind := .pipeline,
+      body := "The module has no checks or packages of its own; it is a pure Nix option declaration consumed at evaluation time by the repository's wrapper builders. It is gated indirectly by the global checks: languages and languages-ratchet keep the tree in the expected languages, paths and paths-scan ensure the path references used by the defaults exist and are declared, module-contract checks that meta.nix registers the module and library.nix exposes it in the shell library, and papers holds the paper backlog. The evaluation of runtime.caller is itself a form of check, because a path option with the wrong type or a pass-through name outside the enum fails Nix evaluation before any wrapper can be built. The module is part of the base layer shown under System in the shell settings, so every image inherits it.",
+      cites := ["nix"] },
+    { kind := .agents,
+      body := "upkeep owns the module: the option declarations, the default caller environment and the pass-through list. security reviews it because it is the boundary between the untrusted container environment and the credentials wrappers use. The review focuses on the allow-list shape: the pass-through option is a typed enum, not a free string list, so a wrapper cannot silently add a token variable; the caller set is readOnly, so no consumer can inject a value; and the Proton Pass key provider is forced to the filesystem provider because the kernel keyring is absent in the container and a file in the ephemeral home keeps the key inside the declared state tree. review checks that new variables are added here rather than in individual wrappers, preserving one place to audit.",
+      cites := ["xdg", "nix"] },
+    { kind := .tools,
+      body := "The module exposes no executable tool; it is the environment contract that every wrapper tool runs under. The declared caller set contains HOME pointing at the session home, XDG_CONFIG_HOME, XDG_DATA_HOME, XDG_CACHE_HOME and XDG_STATE_HOME each pointing at their declared paths, PROTON_PASS_KEY_PROVIDER set to fs so pass-cli stores its session key in a file under the ephemeral home, LANG set to C.UTF-8 for deterministic message formatting, and TMPDIR pointing at the declared temporary directory so mktemp and temporary working folders never fall back to a default location. PATH is not part of runtime.caller because each wrapper supplies its own closure. The pass-through names let curl, git, Python and Node tools reach the host egress proxy and trust its certificate authorities without inheriting anything else.",
+      cites := ["xdg", "env"] },
+    { kind := .data,
+      body := "The data is the environment itself and the declared paths it names. HOME is paths.runState.host-home, the session's home under the declared run-state tree, and pass-cli's session lives under its XDG data folder there. The four XDG directories are declared paths in paths.env, and TMPDIR is paths.runState.tmp, a private working folder. The host supplies values only for the proxy and CA variables in the pass-through list; the repository never reads or stores them, and they are named rather than modelled because their values belong to the host network. The filesystem layout these variables point at is ephemeral session state, not repository data. No secret is stored in the runtime declaration; the key provider setting only chooses where pass-cli keeps its own key file.",
+      cites := ["xdg", "nix"] },
+    { kind := .design,
+      body := "The design has three options and one derived set. host.home is a path-shaped string with a default taken from the paths module, so the session home is declared once and referenced rather than repeated as a literal. host.passThrough uses types.enum over the nine proxy and CA names, which makes the host boundary statically finite and keeps typos impossible. caller is readOnly and computed from the paths module and the host home, so consumers cannot mutate it and the wrapper builders cannot diverge. The module comment states the threat model explicitly: the container image is Anthropic's and untrusted, so wrappers start from env -i via the frozen library and receive only these variables plus their closure PATH. This mirrors the repository's general rule that no literal path or ambient variable is read by a wrapper unless it is declared in Nix.",
+      cites := ["nix", "env"] },
+    { kind := .guarantees,
+      body := "The module states no Lean theorems; its guarantees are enforced by the Nix type system at evaluation time. The home option must match a restricted absolute-path pattern, so a relative or empty home fails evaluation. Each pass-through entry must be one of the nine enumerated proxy and CA variable names, so no credential variable can be added through that option. The caller attribute set is readOnly, so a downstream module cannot overwrite HOME, TMPDIR or the key provider. The wrapper builders combine env -i with the caller set and the named pass-through values, which guarantees that a wrapper process sees no variable other than those declared here, its own closure PATH and the host proxy or CA values. The global checks then verify the module contract, path declarations and language policy around the file.",
+      cites := ["nix", "xdg"] },
+    { kind := .performance,
+      body := "No perf target is declared. The runtime module is evaluated once per flake evaluation and contributes no runtime cost beyond the wrapper process starting from an empty environment, which is the same exec cost as any shell wrapper. Keeping the caller set small and derived from Nix options means no shell logic runs to construct the environment at start time; the values are baked into each wrapper. The pass-through variables are copied only when present in the host, and the list is short enough that lookups are trivial. Because the environment is fixed and minimal, tools that read locale, home or temp settings behave deterministically and do not spend time searching host directories outside the declared paths. Any performance effect of proxies or CA files comes from the host network, not from this module.",
+      cites := ["env", "nix"] },
+    { kind := .priorWork,
+      body := "The clean-environment pattern comes from the Unix env utility, whose -i option starts a command with an empty environment, and from the Freedesktop XDG Base Directory specification, which defines where home, config, data, cache and state directories should live. The repository's paths module is the source of the concrete directory values, and Dolstra's purely functional deployment model is the reason the environment is derived from Nix declarations instead of a shell profile. The Proton Pass key provider setting follows pass-cli's documented choice between the kernel keyring and a filesystem key file; the filesystem provider is used because the container has no kernel keyring. The threat model treats the cloud session container as untrusted, which is the standard least-privilege stance for build and automation environments rather than an assumption that the host is clean.",
+      cites := ["env", "xdg", "nix"] },
+    { kind := .gaps,
+      body := "Three gaps remain. First, the module declares the caller environment but does not itself enforce that every wrapper uses it; that discipline lives in the wrapper builders and is checked only by review and by the global contract checks, not by a dedicated Lean theorem or test that a given wrapper starts from env -i. Second, the pass-through list is fixed to proxy and CA names, so a legitimate new host input, such as a custom SSH agent socket or a DNS resolver setting, requires editing the enum and rebuilding every wrapper. Third, the values of the proxy and CA variables are opaque strings from the host, so the module cannot validate that a CA path exists or that a proxy URL is well formed. A wrapper-level audit check that greps for unguarded environment reads and a small test that renders a wrapper environment would close the first gap.",
+      cites := ["env", "nix"] }
+  ],
+  citations := [
+    { key := "nix", title := "The Purely Functional Software Deployment Model", authors := ["Eelco Dolstra"], year := 2006, source := .url "https://edolstra.github.io/pubs/phd-thesis.pdf" },
+    { key := "xdg", title := "XDG Base Directory Specification", authors := ["Freedesktop.org"], year := 2021, source := .url "https://specifications.freedesktop.org/basedir-spec/latest/" },
+    { key := "env", title := "env(1) - Linux manual page", authors := ["Michael Kerrisk"], year := 2026, source := .url "https://man7.org/linux/man-pages/man1/env.1.html" }
+  ],
+  theorems := [],
+  perf := [],
+  checks := ["languages", "languages-ratchet", "paths", "paths-scan", "papers", "module-contract"],
+  packages := [],
+  agents := ["upkeep", "security", "review"]
+}

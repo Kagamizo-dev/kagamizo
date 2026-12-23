@@ -1,0 +1,63 @@
+/-
+The cache module's paper: the Nix binary cache on a Cloudflare R2 bucket at
+cache.kagamizo.com, public over HTTPS, filled signed by CI on every push,
+with cache-key, cache-push and cache-nix-conf, the cache-declared check and
+the image-publish helper. Checked by checks.paper-cache (../../repo/papers.nix).
+-/
+open Kagamizo.Paper
+
+def paper : Paper := {
+  module := "cache",
+  title := "The Nix binary cache on R2: signed closures pushed on every push, read by every machine with no secret, and a plain-address publisher for images",
+  abstract := "A fresh cloud session, a CI runner or the host otherwise rebuilds the same Rust crates, Lean checks, catalogs and host closure from source. This module declares a Cloudflare R2 bucket served over HTTPS at cache.kagamizo.com as a Nix substituter: every machine reads it with no secret, CI fills it on every push to any branch with signed closures, cache-key generates the signing key into Proton Pass, cache-nix-conf renders the nix.conf lines machines pull with, and a Rust image-publish helper puts files under images/ at plain addresses on the same domain.",
+  authors := ["upkeep"],
+  date := "2026-12-23",
+  sections := [
+    { kind := .purpose,
+      body := "Every push builds the same checks, packages and host closure, and without a shared binary cache each fresh cloud session, CI runner or rebuilt machine pays that cost again; an eight-gigabyte host already ran out of memory building Open WebUI. This module declares a Nix binary cache on a Cloudflare R2 bucket, exposed publicly over HTTPS on a custom domain at cache.kagamizo.com. Readers need no secret: a Nix substituter just fetches unsigned nars and checks their hashes and signatures against the trusted public key. CI fills the cache on every push to any branch, building everything the flake declares and copying the closures signed with a key held in the cache vault. The same bucket and domain also serve files placed under images/ at plain addresses, such as the Yoga installer ISO, fetched from the project's own domain rather than GitHub.",
+      cites := ["nix", "nix-conf", "r2"] },
+    { kind := .lifecycle,
+      body := "Declared: default.nix defines cache options bucket, zone, host, location, publicKey and a readOnly layer for the Cloudflare OpenTofu configuration; it demands the r2 product on the cloudflare account and declares the cache secrets profile. The layer adds a Cloudflare R2 bucket and a custom domain with minimum TLS 1.2. The module also declares the CI workflow cache on every push with a linux-x86_64-kvm runner and 180-minute timeout. Built: per-system packages image-publish, cache-push, cache-key and cache-nix-conf, plus check cache-declared; the push target list is every check and every non-cache package plus the host and Yoga system toplevels. Run: cache-key once, cache-push in CI or locally, cache-nix-conf pulled by a machine. Changed: an option edit and rebuild. Retired: remove the workflow and layer resources and clear the flake nixConfig.",
+      cites := ["nix", "r2", "opentofu"] },
+    { kind := .pipeline,
+      body := "checks.cache-declared asserts that when cache.publicKey is set, flake.nix nixConfig names both the host and the key. checks.ci-rendered validates the rendered cache workflow. checks.paper-cache, checks.module-contract and the repository checks hold the rest. The workflow's cache-push step runs nix run .#cache-push with the R2 access key, R2 secret and Nix signing key supplied from GitHub secrets; it then builds the Yoga installer ISO, boots it under QEMU as a USB stick, publishes it with image-publish, and runs perf-measure and perf-check on the runner's clock, keeping perf.jsonl as an artifact. cache-push builds the declared targets with --no-link --keep-going --fallback, collects path-info for what succeeded, and copies those outputs and closures to the R2 bucket with zstd compression, exiting non-zero if any target failed while still pushing what built.",
+      cites := ["nix-conf", "nix", "r2"] },
+    { kind := .agents,
+      body := "upkeep owns the module: the cache options, the OpenTofu layer fragment, the secrets profile, the CI workflow and the shell and Rust tools. security reviews it because the cache vault holds the root Cloudflare API token, the R2 S3 keys derived from it and the Nix signing key: the push script writes the signing key to a mode-600 temporary file removed by trap, unsets the secret variables, and never prints a key, while CI receives only short-lived item-scoped vault access as repository secrets. review holds the public key, the target list and the image-publish name rule because a bad target list or path check would publish the wrong closure or overwrite build-cache objects. The owner performs the one-time R2 product enablement on the Cloudflare account and runs cache-key once to generate the signing key.",
+      cites := ["r2", "nix-conf"] },
+    { kind := .tools,
+      body := "cache-key checks whether NIX_CACHE_SIGNING_KEY exists in the cache profile; if not it runs nix key generate-secret piped directly into secretspec set, then prints the public half with nix key convert-secret-to-public. cache-push uses environment keys when CI sets all three, otherwise runs the push script through secretspec under the cache profile. cache-nix-conf writes extra-substituters and extra-trusted-public-keys lines, or an empty file when publicKey is null. image-publish takes FILE and NAME, requires NAME to be under images/ with no traversal or empty segments, streams the file to compute its SHA-256 and size, puts the object and a NAME.sha256 sidecar into the bucket with a signed S3 PUT, re-executes itself under secretspec if the R2 keys are absent, and prints the public URL, size and digest. cache-declared is a tiny check that enforces flake.nix agreement.",
+      cites := ["nix", "r2", "sha256"] },
+    { kind := .data,
+      body := "The cache holds Nix store paths and their closures copied to the R2 bucket kagamizo-nix-cache in the enam location, addressed as s3://kagamizo-nix-cache with the account's R2 S3 endpoint, region auto and zstd compression, plus the build-cache metadata Nix writes. The public key defaults to cache.kagamizo.com-1 with its base64 half in the source, and the secret half lives only in the cache vault item nix-cache-signing-key. The cache secrets profile holds CLOUDFLARE_API_TOKEN, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY and NIX_CACHE_SIGNING_KEY, each naming a Proton Pass item; the R2 keys are derived from the root token by bootstrap. image-publish stores a file under images/ and its .sha256 sidecar. The CI workflow keeps perf.jsonl as an artifact. No secret value is stored in the repository.",
+      cites := ["r2", "nix-conf", "sha256"] },
+    { kind := .design,
+      body := "The design uses Nix as the single declaration: options produce both the Cloudflare OpenTofu layer fragment and the per-system tools, so the bucket, domain, signing key name, public key and store URI cannot drift apart. Public reads come from an R2 custom domain on the declared zone with minimum TLS 1.2; writes use an S3 API key pair and a secret signing key passed to nix copy. cache-push separates secret acquisition from the push script, which builds with keep-going and fallback so a failed substitute download does not sink the whole run, pushes whatever path-info can report, and returns the original build status. The Rust image-publish compiles its endpoint, bucket, host and secretspec file into the binary as constants, uses rusty-s3 for signed PUTs and sha2 for the streaming digest, and keeps the only write surface to plain names under images/ with a unit test for that rule.",
+      cites := ["nix", "opentofu", "sha256", "r2"] },
+    { kind := .guarantees,
+      body := "The module states no Lean theorems. Its guarantees are evaluation and test checks: cache-declared fails the build if a public key is declared without the matching host and key in flake.nix nixConfig; cdp-like protocol checks do not apply here, but image-publish's unit tests prove that only plain names under images/ are accepted and that empty names, nar paths, traversal, double slashes, spaces and nix-cache-info are refused, and that SHA-256 of the string abc matches the FIPS test vector. cache-push refuses to run without all three secret environment variables and unsets the secret values before building. The signing key is written to a mode-600 temporary file and removed by trap. Readers need no secret, and the public key only verifies, never signs.",
+      cites := ["sha256", "nix-conf", "nix"] },
+    { kind := .performance,
+      body := "No perf target is declared in this module. The cache exists to move build time out of every fresh machine: CI builds every check, package and host toplevel once per push and copies the closures, so later sessions substitute instead of compiling Rust, Lean and the catalogs. The workflow allows 180 minutes, and the push script keeps going past individual target failures so partial progress still lands. The same workflow runs perf-measure and perf-check from scratch on the runner clock for the perf module's targets, which is where performance is actually recorded. image-publish streams a file in one-megabyte chunks to hash it and then sends it again as the PUT body, which is linear in file size and adequate for installer images. No timing benchmark of the cache itself is kept.",
+      cites := ["nix", "nix-conf"] },
+    { kind := .priorWork,
+      body := "The module is an application of Nix's binary cache and substituter model: the Nix manual documents extra-substituters and extra-trusted-public-keys in nix.conf and the signed nix copy mechanism the push uses, and Dolstra's purely functional deployment model explains why store paths can be shared safely by content hash and signature. Cloudflare R2 provides the S3-compatible object store and public custom domain, and its S3 API documentation is the interface rusty-s3 signs against. OpenTofu is the infrastructure tool that creates the bucket and domain through the Cloudflare provider. SHA-256 is the digest image-publish computes for its sidecar, specified in NIST FIPS 180-4. The design of declaring options that feed both infrastructure and tooling follows the repository's pattern of one declaration, many renderings.",
+      cites := ["nix", "nix-conf", "r2", "s3", "opentofu", "sha256"] },
+    { kind := .gaps,
+      body := "Several gaps remain. First, the module has no Lean model and only one module-specific check, cache-declared; the push logic and image-publish path rule are guarded by shell assertions and Rust unit tests rather than a proof. Second, the bucket has no retention or garbage-collection policy, so old store paths accumulate, and there is no per-branch separation: every push writes the same public cache. Third, rotating the signing key or R2 credentials is manual, and cache.publicKey is a generated default in source that must stay in sync with flake.nix by the check. Fourth, image-publish hashes and uploads a file in two passes and only supports plain names under images/. Fifth, a live end-to-end push and substitute test is not part of CI; the workflow itself performs the push, but a broken R2 endpoint is discovered there rather than in a small check.",
+      cites := ["r2", "nix-conf"] }
+  ],
+  citations := [
+    { key := "nix", title := "The Purely Functional Software Deployment Model", authors := ["Eelco Dolstra"], year := 2006, source := .url "https://edolstra.github.io/pubs/phd-thesis.pdf" },
+    { key := "nix-conf", title := "Nix configuration file (nix.conf)", authors := ["NixOS contributors"], year := 2026, source := .url "https://nixos.org/manual/nix/stable/command-ref/conf-file.html" },
+    { key := "r2", title := "Cloudflare R2 documentation", authors := ["Cloudflare"], year := 2026, source := .url "https://developers.cloudflare.com/r2/" },
+    { key := "s3", title := "Amazon S3 API Reference", authors := ["Amazon Web Services"], year := 2026, source := .url "https://docs.aws.amazon.com/AmazonS3/latest/API/Welcome.html" },
+    { key := "opentofu", title := "OpenTofu documentation", authors := ["OpenTofu"], year := 2026, source := .url "https://opentofu.org/docs/" },
+    { key := "sha256", title := "FIPS PUB 180-4: Secure Hash Standard (SHS)", authors := ["National Institute of Standards and Technology"], year := 2015, source := .doi "10.6028/NIST.FIPS.180-4" }
+  ],
+  theorems := [],
+  perf := [],
+  checks := ["cache-declared", "ci-rendered", "module-contract", "papers"],
+  packages := ["cache-key", "cache-nix-conf", "cache-push"],
+  agents := ["upkeep", "security", "review"]
+}
