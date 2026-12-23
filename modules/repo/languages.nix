@@ -11,7 +11,7 @@
 #   repo.languages.code         rust, lean, nix: the code we write
 #   repo.languages.data         file formats that are data, not code
 #   repo.languages.exceptions   path -> { language; markers; owner; until;
-#                               replacedBy }, from ./_json/language-exceptions.json
+#                               replacedBy }, from ./exceptions.nix
 #
 #   checks.languages          lang-scan over the tree: every file is code,
 #                             data or an exception, and no Nix file carries
@@ -22,7 +22,7 @@
 #   checks.languages-ratchet  Lean (./_lean/Languages.lean): every exception
 #                             is owned by a declared team and dated, and the
 #                             exceptions and their markers never exceed the
-#                             baseline (./_json/language-baseline.json)
+#                             baseline (repo.languages.baseline)
 #   lang-scan install-hook    the same binary as .git/hooks/pre-commit: it
 #                             syncs README.md and AGENTS.md, checks the tree
 #                             and staged hygiene (no out/, target/, generated
@@ -41,7 +41,52 @@
 let
   inherit (lib) mkOption types;
   cfg = config.repo.languages;
-  static = lib.importJSON ./_json/language-policy.json;
+  # What the repository may hold, typed here in Nix (the lang-scan policy
+  # is rendered from these declarations).
+  static = {
+    data = [
+      "json"
+      "toml"
+      "md"
+      "lock"
+      "yml"
+      "yaml"
+      "png"
+      "pdf"
+      "request"
+      "jsonl"
+      "jsonc"
+      "txt"
+      "patch"
+      "kdl"
+    ];
+    names = [
+      ".gitignore"
+      "LICENSE"
+      "flake.lock"
+      "Cargo.lock"
+      ".gitattributes"
+    ];
+    skip = [
+      ".git"
+      "_pin"
+      "node_modules"
+      "target"
+      "result"
+    ];
+    # Split so the policy itself does not trip the scanner it configures
+    # (lang-scan counts these markers as substrings of Nix files).
+    markers = [
+      ("writeShell" + "Application")
+      ("writeShell" + "Script")
+      ("write" + "Script")
+      ("writers." + "write")
+      ("run" + "Command")
+      ("<" + "script")
+      ("<" + "style")
+      ("python" + "3")
+    ];
+  };
   teams = lib.attrNames config.governance.agents;
   date = types.strMatching "[0-9]{4}-[0-9]{2}-[0-9]{2}";
 
@@ -116,7 +161,7 @@ let
     ];
   };
 
-  baseline = lib.importJSON ./_json/language-baseline.json;
+  baseline = cfg.baseline;
   markerTotal = lib.foldl' (n: e: n + (if e.markers == null then 0 else e.markers)) 0 (
     lib.attrValues cfg.exceptions
   );
@@ -174,13 +219,30 @@ in
     exceptions = mkOption {
       type = types.attrsOf exception;
       default = { };
-      description = "Each file that breaks the rule today, dated and owned.";
+      description = "Each file that breaks the rule today, dated and owned (declared in ./exceptions.nix).";
+    };
+    baseline = mkOption {
+      type = types.submodule {
+        options = {
+          exceptions = mkOption {
+            type = types.ints.unsigned;
+            description = "The most exception entries allowed; may only fall.";
+          };
+          markers = mkOption {
+            type = types.ints.unsigned;
+            description = "The most inline markers allowed; may only fall.";
+          };
+        };
+      };
+      default = {
+        exceptions = 127;
+        markers = 212;
+      };
+      description = "The language ratchet's baseline (typed in Nix; the JSON files are gone).";
     };
   };
 
   config = {
-    repo.languages.exceptions = lib.importJSON ./_json/language-exceptions.json;
-
     perSystem =
       { pkgs, config, ... }:
       let
@@ -194,6 +256,9 @@ in
           LANG_SCAN_NIXFMT = lib.getExe pkgs.nixfmt;
           LANG_SCAN_COMMIT_LINT = lib.getExe config.packages.commit-lint;
           LANG_SCAN_PATHS = "${config.packages.paths-policy}";
+          # The tmux snapshot check runs from the pre-commit hook when a
+          # staged path touches modules/tmux.
+          LANG_SCAN_TMUX_SNAP = lib.getExe config.packages.tmux-snap;
           doCheck = true;
           meta.mainProgram = "lang-scan";
         };

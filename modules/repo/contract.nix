@@ -12,15 +12,15 @@
 #   - paths declared (checks.paths, checks.paths-scan) and secrets bounded
 #     (checks.operations-boundary) are already repo-wide ratchets.
 #
-# Missing library entries and named checks are ratcheted in
-# ./_json/module-baseline.json: the counts may only fall.
+# Missing library entries and named checks are ratcheted in the typed
+# repo.contract.baseline (and papers in repo.papers.baseline): they may only fall.
 { lib, config, ... }:
 let
   top = config;
   dir = ../.;
   q = builtins.toJSON;
-  baseline = lib.importJSON ./_json/module-baseline.json;
-  paperBaseline = (lib.importJSON ./_json/paper-baseline.json).missing;
+  baseline = top.repo.contract.baseline;
+  paperBaseline = top.repo.papers.baseline;
   modules = lib.attrNames (
     lib.filterAttrs (n: t: t == "directory" && !lib.hasPrefix "_" n) (builtins.readDir dir)
   );
@@ -28,7 +28,27 @@ let
   ghosts = lib.filter (n: !(builtins.elem n modules)) (lib.attrNames entries);
 in
 {
-  perSystem =
+  options.repo.contract.baseline = lib.mkOption {
+    type = lib.types.submodule {
+      options = {
+        libraryMissing = lib.mkOption {
+          type = lib.types.ints.unsigned;
+          description = "The most modules without library.nix allowed; may only fall.";
+        };
+        checkMissing = lib.mkOption {
+          type = lib.types.ints.unsigned;
+          description = "The most modules without a named check allowed; may only fall.";
+        };
+      };
+    };
+    default = {
+      libraryMissing = 5;
+      checkMissing = 29;
+    };
+    description = "The module contract's ratchet (typed in Nix).";
+  };
+
+  config.perSystem =
     { config, ... }:
     let
       checks = lib.attrNames config.checks;

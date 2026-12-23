@@ -9,7 +9,7 @@
 #                           and names only checks, packages and teams that
 #                           exist (all rendered here from the repository)
 #   checks.papers           Lean: the modules without a paper never exceed
-#                           the baseline (./_json/paper-baseline.json), so
+#                           the baseline (repo.papers.baseline), so
 #                           the backlog only shrinks
 #
 # Writing one: add modules/<m>/_lean/Paper.lean with
@@ -29,7 +29,7 @@ let
   hasPaper = m: hasLean m && builtins.pathExists (leanDir m + "/Paper.lean");
   withPaper = lib.filter hasPaper modules;
   missing = lib.filter (m: !hasPaper m) modules;
-  baseline = (lib.importJSON ./_json/paper-baseline.json).missing;
+  baseline = config.repo.papers.baseline;
 
   # The theorems a module's Lean states, by name (the paper's own excluded).
   theoremsOf =
@@ -62,7 +62,13 @@ let
   list = xs: "[${lib.concatMapStringsSep ", " q xs}]";
 in
 {
-  perSystem =
+  options.repo.papers.baseline = lib.mkOption {
+    type = lib.types.ints.unsigned;
+    default = 59;
+    description = "The most modules without a paper allowed; may only fall.";
+  };
+
+  config.perSystem =
     { config, ... }:
     let
       facts = m: ''
