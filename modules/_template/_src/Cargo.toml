@@ -1,0 +1,16 @@
+[package]
+name = "example"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+# Keep the lock beside this file in sync when adding one; the simplest crate
+# has none (modules/dji-import shows anyhow, serde, serde_json and sha2).
+
+[[bin]]
+name = "example"
+path = "src/main.rs"
+
+[profile.release]
+strip = true

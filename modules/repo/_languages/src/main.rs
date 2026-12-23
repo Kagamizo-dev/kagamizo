@@ -50,6 +50,8 @@ struct Policy {
     markers: Vec<String>,
     /// path -> allowed marker count (files) or None (a whole non-code file)
     exceptions: BTreeMap<String, Option<u64>>,
+    /// core framework path prefixes (modules/governance/changes.nix `core`)
+    core: Vec<String>,
 }
 
 fn strings(v: &Value, key: &str) -> Vec<String> {
@@ -75,6 +77,7 @@ fn load_policy() -> Result<Policy, String> {
         skip: strings(&v, "skip"),
         markers: strings(&v, "markers"),
         exceptions,
+        core: strings(&v, "core"),
     })
 }
 
@@ -183,6 +186,7 @@ fn scan_paths(root: &Path, policy: &PathsPolicy) -> Result<Vec<Finding>, String>
         ],
         markers: vec![],
         exceptions: BTreeMap::new(),
+        core: vec![],
     };
     walk(root, root, &walker, &mut files)
         .map_err(|e| format!("walk {}: {e}", root.display()))?;
@@ -561,11 +565,88 @@ fn paths_baseline(root: &Path) -> Result<(), String> {
     Ok(())
 }
 
+// ---- harness contract: every tmux-harness subcommand in the config must
+// exist in the binary's dispatch and be covered by a test in main.rs ----
+
+const HARNESS_CONFIG: &str = "modules/tmux/_config.nix";
+const HARNESS_SOURCE: &str = "modules/tmux/_harness/src/main.rs";
+
+fn harness_problems(root: &Path) -> Vec<String> {
+    let config = match fs::read_to_string(root.join(HARNESS_CONFIG)) {
+        Ok(text) => text,
+        Err(_) => return vec![],
+    };
+    let source = match fs::read_to_string(root.join(HARNESS_SOURCE)) {
+        Ok(text) => text,
+        Err(_) => return vec!["modules/tmux/_harness/src/main.rs: missing while harness config exists".into()],
+    };
+    let mut problems = Vec::new();
+    // Subcommands invoked from the config: tmux-harness <word> (after the
+    // binary path; skip flags and args).
+    let mut used: Vec<String> = Vec::new();
+    for part in config.split("tmux-harness").skip(1) {
+        let word = part
+            .trim_start_matches('\'')
+            .trim_start_matches('"')
+            .split(|c: char| c.is_whitespace() || c == '\'' || c == '"' || c == ')')
+            .next()
+            .unwrap_or("");
+        let word = word.trim();
+        if !word.is_empty() && word.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
+            if !used.contains(&word.to_string()) {
+                used.push(word.to_string());
+            }
+        }
+    }
+    // Dispatch arms in main.rs: Some("name").
+    let dispatch: Vec<String> = source
+        .match_indices("Some(\"")
+        .filter_map(|(i, _)| {
+            let rest = &source[i + 6..];
+            let end = rest.find('"')?;
+            Some(rest[..end].to_string())
+        })
+        .collect();
+    // Tests in main.rs cover a subcommand when the test body calls it.
+    let test_names: Vec<String> = source
+        .match_indices("#[test]")
+        .filter_map(|(i, _)| {
+            let rest = &source[i..];
+            let fn_at = rest.find("fn ")?;
+            let sig = &rest[fn_at + 3..];
+            let end = sig.find('(')?;
+            Some(sig[..end].to_string())
+        })
+        .collect();
+    for sub in &used {
+        if sub == "shortcuts" {
+            // `shortcuts load` is a sub-subcommand; dispatched under shortcuts.
+        }
+        let in_dispatch = dispatch.iter().any(|d| d == sub);
+        if !in_dispatch && sub != "shortcuts" {
+            problems.push(format!(
+                "{HARNESS_CONFIG}: calls `tmux-harness {sub}`, which has no dispatch arm in {HARNESS_SOURCE}"
+            ));
+        }
+        let covered = test_names.iter().any(|t| {
+            let flat = t.replace('_', "-");
+            flat.contains(sub) || sub.contains(&flat)
+        });
+        if !covered {
+            problems.push(format!(
+                "{HARNESS_CONFIG}: `tmux-harness {sub}` has no #[test] in {HARNESS_SOURCE}"
+            ));
+        }
+    }
+    problems
+}
+
 fn check(root: &Path) -> Result<bool, String> {
     let policy = load_policy()?;
     let findings = scan(root, &policy)?;
     let (mut problems, stale) = judge(&findings, &policy);
     problems.extend(docs_problems(root)?);
+    problems.extend(harness_problems(root));
     if !paths_check(root)? {
         problems.push("paths: raw absolute paths or path variable reads (see above)".into());
     }
@@ -634,7 +715,22 @@ fn hook() -> Result<bool, String> {
         eprintln!("lang-scan: {p}");
         ok = false;
     }
-    let staged = git_in(&root, &["diff", "--cached", "--name-only", "--diff-filter=ACM"])?;
+    let staged = git_in(&root, &["diff", "--cached", "--name-only", "--diff-filter=ACMR"])?;
+    // Core framework paths (modules/governance/changes.nix: class `core`): a
+    // staged change needs the owner's approval; the change-class CI sets
+    // KAGAMIZO_OWNER_APPROVED=1 for an approved request.
+    let approved = std::env::var("KAGAMIZO_OWNER_APPROVED").map(|v| v == "1").unwrap_or(false);
+    if !approved {
+        let policy = load_policy()?;
+        for p in staged.lines().filter(|l| !l.is_empty()) {
+            if policy.core.iter().any(|c| p == c || p.starts_with(c.as_str())) {
+                eprintln!(
+                    "lang-scan: {p} is core framework (changing the registry, gates, plan or shell); it needs the owner's approval (KAGAMIZO_OWNER_APPROVED=1)"
+                );
+                ok = false;
+            }
+        }
+    }
     let nix: Vec<&str> = staged.lines().filter(|p| p.ends_with(".nix")).collect();
     if !nix.is_empty() {
         let status = Command::new(NIXFMT)
@@ -743,6 +839,7 @@ mod tests {
             skip: vec![],
             markers: vec!["writeShellApplication".into()],
             exceptions: exceptions.iter().map(|(p, m)| (p.to_string(), *m)).collect(),
+            core: vec![],
         }
     }
 

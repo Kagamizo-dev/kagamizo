@@ -108,6 +108,32 @@ in
         ];
         why = "what is pinned: catalogs and inputs";
       };
+      # The core framework and its gates: an agent's pull request touching
+      # any of these waits for the owner's approval (presentatou's review).
+      # The gates themselves (languages, paths, papers, contract, plan, the
+      # registry and the change classes) are here, never the agents' own.
+      core = {
+        merge = "owner";
+        paths = [
+          "modules/repo/**"
+          "modules/core/**"
+          "modules/_lib/**"
+          "modules/governance/**"
+          "modules/paths/**"
+          "modules/operations/**"
+          "modules/plan/**"
+          "modules/shell/**"
+          "modules/_template/**"
+          "modules/agents/charters.nix"
+          "modules/agents/backlog.nix"
+          "AGENTS.md"
+          "README.md"
+          "flake.nix"
+          "flake.lock"
+          "secretspec.toml"
+        ];
+        why = "the core framework and its gates: changing the registry, the checks, the plan or the shell needs the owner's approval";
+      };
       mod = {
         merge = "owner";
         paths = [ "modules/twin/_mod/**" ];
@@ -142,7 +168,7 @@ in
           "modules/_lib/secret.nix"
           "modules/operations/**"
         ];
-        why = "what names a secret, a vault or an agent token";
+        why = "what names a secret, a vault or a Proton Pass token";
       };
       spend = {
         merge = "never";

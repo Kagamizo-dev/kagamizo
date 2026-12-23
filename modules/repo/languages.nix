@@ -92,6 +92,28 @@ let
     inherit (cfg) data;
     inherit (static) names skip markers;
     exceptions = lib.mapAttrs (_: e: { inherit (e) markers; }) cfg.exceptions;
+    # Core framework paths (modules/governance/changes.nix, class `core`):
+    # the pre-commit hook refuses a staged change to any of them unless
+    # KAGAMIZO_OWNER_APPROVED=1 (set by the owner's approved PR), so an
+    # agent cannot weaken the gates that hold every module.
+    core = [
+      "modules/repo/"
+      "modules/core/"
+      "modules/_lib/"
+      "modules/governance/"
+      "modules/paths/"
+      "modules/operations/"
+      "modules/plan/"
+      "modules/shell/"
+      "modules/_template/"
+      "modules/agents/charters.nix"
+      "modules/agents/backlog.nix"
+      "AGENTS.md"
+      "README.md"
+      "flake.nix"
+      "flake.lock"
+      "secretspec.toml"
+    ];
   };
 
   baseline = lib.importJSON ./_json/language-baseline.json;

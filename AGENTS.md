@@ -233,6 +233,25 @@ short-lived, item-scoped PAT minted on demand when a workflow needs one.
    work in the owning module's `plan.nix`, its paper's gaps or its backlog —
    never in a handoff file or a central list.
 
+## A new module
+
+Copy `modules/_template/` to `modules/<name>/` (it is not imported; its
+README lists every file) and rename `example` to `<name>`. Every module
+declares itself once in `meta.nix` (`module.entries.<name> = { kind; title;
+team?; }` — the typed base type in `modules/core`), registers in
+`library.nix`, keeps its plan items and decisions in `plan.nix`, its
+briefs in `backlog.nix` + `_backlog/`, its Lean rule in `_lean/<Name>.lean`
+and its documentation in `_lean/Paper.lean`. `modules/dji-import` is the
+worked example. `checks.module-contract` checks the registry and the
+required files; `checks.paper-<name>` checks the paper. The framework
+itself (`modules/repo/**`, `modules/core/**`, `modules/_lib/**`,
+`modules/governance/**`, `modules/paths/**`, `modules/operations/**`,
+`AGENTS.md`, `README.md`, `flake.nix`, `flake.lock`) is owner-gated in
+`modules/governance/changes.nix`: an agent's pull request touching it
+waits for the owner's approval, and the pre-commit hook refuses a staged
+change to those paths without `KAGAMIZO_OWNER_APPROVED=1` (set only by the
+change-class CI).
+
 ## Hooks, git hygiene and checks
 
 The pre-commit hook (`lang-scan`) does four things before a commit exists:

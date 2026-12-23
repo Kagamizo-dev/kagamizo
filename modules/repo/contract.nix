@@ -3,6 +3,8 @@
 # docs (Paper.lean) and checks while sharing one pipeline. This check holds
 # every module to the contract:
 #
+#   - a typed registry entry module.entries.<name> (modules/<m>/meta.nix, the
+#     base type every module inherits; see ../_template)
 #   - a top-level Nix file that is not underscore-prefixed (import-tree loads it)
 #   - _lean/Paper.lean (its documentation; gaps live there)
 #   - library.nix (its shell library entry)
@@ -14,6 +16,7 @@
 # ./_json/module-baseline.json: the counts may only fall.
 { lib, config, ... }:
 let
+  top = config;
   dir = ../.;
   q = builtins.toJSON;
   baseline = lib.importJSON ./_json/module-baseline.json;
@@ -21,6 +24,8 @@ let
   modules = lib.attrNames (
     lib.filterAttrs (n: t: t == "directory" && !lib.hasPrefix "_" n) (builtins.readDir dir)
   );
+  entries = top.module.entries;
+  ghosts = lib.filter (n: !(builtins.elem n modules)) (lib.attrNames entries);
 in
 {
   perSystem =
@@ -35,7 +40,9 @@ in
             lib.attrNames (builtins.readDir (dir + "/${m}"))
           );
         in
-        "{ name := ${q m}, hasNix := ${lib.boolToString hasNix}, hasLibrary := ${
+        "{ name := ${q m}, hasEntry := ${
+          lib.boolToString (entries ? ${m})
+        }, hasNix := ${lib.boolToString hasNix}, hasLibrary := ${
           lib.boolToString (builtins.pathExists (dir + "/${m}/library.nix"))
         }, hasPaper := ${
           lib.boolToString (builtins.pathExists (dir + "/${m}/_lean/Paper.lean"))
@@ -53,6 +60,9 @@ in
           ${lib.concatStringsSep ",\n" (map row modules)}
           ]
 
+          def ghosts : List String := ${q ghosts}
+
+          #guard noGhosts ghosts = true
           #guard contract modules ${toString baseline.libraryMissing} ${toString baseline.checkMissing} ${toString paperBaseline} = true
         '';
       };
