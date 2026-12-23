@@ -25,5 +25,11 @@
       order = 12;
       title = "Declare the remaining Pass logins (Jingzo, Kagamizo)";
     };
+    "identity/proton-pass-suite" = {
+      track = "identity";
+      order = 26;
+      title = "Proton Pass strongly typed: Proton.lean rules, a Paper.lean, and the proton CLI moved out of inline shell into a Rust crate";
+      backlog = "upkeep/proton-suite";
+    };
   };
 }
