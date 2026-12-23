@@ -1,4 +1,6 @@
-# Chase: personal checking (closing, modules/migration) and two credit cards (modules/money credit lines).
+# The chase account, collapsed into modules/accounts (was modules/chase):
+# its declaration and its shell registration, declared once here.
+{ ... }:
 {
   accounts = {
     roles.chase = [ "bank" ];
@@ -43,4 +45,5 @@
       };
     };
   };
+  shell.services."chase".app = "bank";
 }

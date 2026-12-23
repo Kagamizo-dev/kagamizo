@@ -1,7 +1,6 @@
-# Experian: your consumer credit file, an account you already hold. The
-# bureaus offer no API for your own file (theirs serve businesses with a
-# permissible purpose under the FCRA), so this is a login, its alerts and
-# its freeze, all on Experian's site. Alerts go to automations@mirazo.org.
+# The experian account, collapsed into modules/accounts (was modules/experian):
+# its declaration and its shell registration, declared once here.
+{ ... }:
 {
   accounts = {
     roles.experian = [ "credit" ];
@@ -68,4 +67,5 @@
       };
     };
   };
+  shell.services."experian".app = "bank";
 }

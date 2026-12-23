@@ -1,4 +1,6 @@
-# Discover: one card, now Capital One's (modules/money credit lines).
+# The discover account, collapsed into modules/accounts (was modules/discover):
+# its declaration and its shell registration, declared once here.
+{ ... }:
 {
   accounts = {
     roles.discover = [ "credit" ];
@@ -36,4 +38,5 @@
       };
     };
   };
+  shell.services."discover".app = "bank";
 }

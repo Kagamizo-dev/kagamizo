@@ -1,4 +1,6 @@
-# Microsoft: the two Outlook.com mailboxes. Being left (modules/migration); the Jingzo one last, once every login on it has moved.
+# The microsoft account, collapsed into modules/accounts (was modules/microsoft):
+# its declaration and its shell registration, declared once here.
+{ ... }:
 {
   accounts = {
     roles.microsoft = [ "mail" ];
@@ -52,5 +54,9 @@
         };
       };
     };
+  };
+  shell.base."microsoft" = {
+    section = "accounts";
+    why = "Outlook mailboxes, being left";
   };
 }

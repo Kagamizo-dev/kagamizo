@@ -1,4 +1,6 @@
-# DJI: the drone's account (flight logs, DJI Fly).
+# The dji account, collapsed into modules/accounts (was modules/dji):
+# its declaration and its shell registration, declared once here.
+{ ... }:
 {
   accounts = {
     roles.dji = [ "device" ];
@@ -35,5 +37,9 @@
         email = "zach@mirazo.org";
       };
     };
+  };
+  shell.base."dji" = {
+    section = "accounts";
+    why = "DJI, the drone's account";
   };
 }

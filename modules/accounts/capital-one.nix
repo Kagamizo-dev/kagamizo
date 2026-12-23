@@ -1,4 +1,6 @@
-# Capital One: Venture X and a basic card (modules/money credit lines).
+# The capital-one account, collapsed into modules/accounts (was modules/capital-one):
+# its declaration and its shell registration, declared once here.
+{ ... }:
 {
   accounts = {
     roles.capital-one = [ "credit" ];
@@ -34,4 +36,5 @@
       };
     };
   };
+  shell.services."capital-one".app = "bank";
 }

@@ -1,6 +1,6 @@
-# arXiv: where Jingzo publishes. Its query API is open and read-only;
-# submitting is a web form, and a new author needs a personal endorsement
-# from an established author in the field (arXiv staff cannot give one).
+# The arxiv account, collapsed into modules/accounts (was modules/arxiv):
+# its declaration and its shell registration, declared once here.
+{ ... }:
 {
   accounts = {
     roles.arxiv = [ "research" ];
@@ -65,5 +65,9 @@
         ];
       };
     };
+  };
+  shell.base."arxiv" = {
+    section = "accounts";
+    why = "arXiv, where the research is published";
   };
 }

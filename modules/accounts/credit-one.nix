@@ -1,4 +1,6 @@
-# Credit One Bank: one card (modules/money credit lines).
+# The credit-one account, collapsed into modules/accounts (was modules/credit-one):
+# its declaration and its shell registration, declared once here.
+{ ... }:
 {
   accounts = {
     roles.credit-one = [ "credit" ];
@@ -36,4 +38,5 @@
       };
     };
   };
+  shell.services."credit-one".app = "bank";
 }

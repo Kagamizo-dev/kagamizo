@@ -1,4 +1,6 @@
-# Amazon: shopping and Prime.
+# The amazon account, collapsed into modules/accounts (was modules/amazon):
+# its declaration and its shell registration, declared once here.
+{ ... }:
 {
   accounts = {
     roles.amazon = [ "shopping" ];
@@ -38,5 +40,9 @@
         email = "zach@mirazo.org";
       };
     };
+  };
+  shell.base."amazon" = {
+    section = "accounts";
+    why = "Amazon: shopping and Prime";
   };
 }

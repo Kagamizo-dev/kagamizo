@@ -1,4 +1,6 @@
-# Google: Gmail, Drive, Photos. Being left (modules/migration).
+# The google account, collapsed into modules/accounts (was modules/google):
+# its declaration and its shell registration, declared once here.
+{ ... }:
 {
   accounts = {
     roles.google = [ "platform" ];
@@ -45,5 +47,9 @@
         email = "oshodi.zach@gmail.com";
       };
     };
+  };
+  shell.base."google" = {
+    section = "accounts";
+    why = "Google, being left";
   };
 }

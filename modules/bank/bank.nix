@@ -311,7 +311,7 @@ in
             why = "the brokerage accounts, read nightly into the books, traded only by the owner's approval";
           };
           brokerage-ibkr = {
-            module = "ibkr";
+            module = "accounts";
             role = "brokerage";
             accounts = [ "ibkr-jingzo" ];
             teams = accountants;

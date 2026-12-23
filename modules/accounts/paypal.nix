@@ -1,4 +1,6 @@
-# PayPal: a personal account.
+# The paypal account, collapsed into modules/accounts (was modules/paypal):
+# its declaration and its shell registration, declared once here.
+{ ... }:
 {
   accounts = {
     roles.paypal = [ "payments" ];
@@ -36,4 +38,5 @@
       };
     };
   };
+  shell.services."paypal".app = "bank";
 }

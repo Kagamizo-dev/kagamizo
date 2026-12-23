@@ -1,4 +1,6 @@
-# Interactive Brokers: QSearch LLC's accounts (two logins in its vault).
+# The ibkr account, collapsed into modules/accounts (was modules/ibkr):
+# its declaration and its shell registration, declared once here.
+{ ... }:
 {
   accounts = {
     roles.ibkr = [ "brokerage" ];
@@ -37,4 +39,5 @@
       };
     };
   };
+  shell.services."ibkr".app = "bank";
 }
