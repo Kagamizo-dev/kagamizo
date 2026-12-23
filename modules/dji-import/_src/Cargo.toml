@@ -1,0 +1,22 @@
+[package]
+name = "dji-import"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+# The subset of ../migration's dependency set this crate uses (its base64
+# and libc are dropped); the lock is that crate's lock pruned, so nothing
+# new is fetched at build.
+[dependencies]
+anyhow = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+zeroize = "1"
+
+[[bin]]
+name = "dji-import"
+path = "src/main.rs"
+
+[profile.release]
+strip = true

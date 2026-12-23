@@ -23,9 +23,7 @@ in
       description = "Proton Pass item holding the rclone protondrive config.";
     };
     folders = mkOption {
-      type = types.listOf (
-        types.strMatching "[A-Za-z0-9][A-Za-z0-9 /_-]*"
-      );
+      type = types.listOf (types.strMatching "[A-Za-z0-9][A-Za-z0-9 /_-]*");
       default = [ ];
       description = "Declared folder paths, slash-separated, parents before children.";
     };
@@ -44,6 +42,8 @@ in
       "Media"
       "Media/Photos"
       "Media/Videos"
+      "Media/Videos/DJI"
+      "Media/Videos/DJI/2026-11"
       "Media/Audio"
       "Backups"
       "Archive"

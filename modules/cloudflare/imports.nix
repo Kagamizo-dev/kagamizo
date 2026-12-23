@@ -59,5 +59,8 @@
     "cloudflare_workers_script.status" = "73f11fa58ac09529a4fb40284b8ce236/kagamizo-status";
     # Made by the owner's Zero Trust onboarding (2026-11-03), adopted here.
     "cloudflare_zero_trust_organization.kagamizo" = "73f11fa58ac09529a4fb40284b8ce236";
+    # Created through the R2 API for the DJI import (modules/dji-import);
+    # adopted here so the next apply keeps it.
+    "cloudflare_r2_bucket.media" = "73f11fa58ac09529a4fb40284b8ce236/mirazo-media/default";
   };
 }

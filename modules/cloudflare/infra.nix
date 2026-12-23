@@ -23,8 +23,8 @@ let
   };
 in
 {
-  # The layer's state, in the state vault every reader shares (proton.agents
-  # gives ci editor, agents viewer).
+  # The layer's state, in the state vault every reader shares (ci has editor,
+  # plans and agents have viewer).
   statestore.backends.cloudflare.vault = top.proton.infraVaults.state;
 
   perSystem =
@@ -96,6 +96,8 @@ in
               ))
               # The build cache's bucket and its domain (../cache).
               top.cache.layer
+              # The private media bucket the DJI import uploads to (../dji-import).
+              top.djiImport.layer
               # The Zero Trust organization (Access), team "kagamizo" (the
               # owner's choice, 2026-11-03): what status.mirazo.org and the
               # host's agents sit behind.
@@ -206,7 +208,7 @@ in
             *) echo "$usage" >&2; exit 2 ;;
           esac
           export PROTON_PASS_KEY_PROVIDER=''${PROTON_PASS_KEY_PROVIDER:-fs}
-          # Under an agent token (CI's views), pass-cli refuses every command
+          # Under a short-lived, item-scoped Proton Pass token, pass-cli refuses every command
           # without a stated reason; statestore's state reads run pass-cli too.
           export PROTON_PASS_AGENT_REASON="infra $profile: the Cloudflare state and the run's tokens"
           export INFRA_PROFILE=$profile INFRA_SPEC=${config.packages.secretspec-toml}
